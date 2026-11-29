@@ -22,7 +22,9 @@ const netCard = retry => stateCard({ kind: 'offline', title: 'ইশ, নেট 
 // the picture of a meme: a quiet box that fills in once the link is ready
 function picture(path, alt) {
   const img = h('img', { class: 'mm-img', alt, loading: 'lazy', decoding: 'async' }), box = h('div', { class: 'mm-pic' }, img);
-  D.pictureUrl(path).then(u => { if (u) img.src = u; else box.classList.add('is-bad'); });
+  const bad = () => { img.removeAttribute('src'); box.classList.add('is-bad'); };
+  img.onerror = bad;
+  D.pictureUrl(path).then(u => { if (u) img.src = u; else bad(); });
   return box;
 }
 const memeBody = m => [m.image_path ? picture(m.image_path, m.body ? 'মিমের ছবি: ' + m.body : 'মিমের ছবি') : null, m.body ? h('p', { class: 'mm-text' + (m.image_path ? ' mm-text--cap' : ''), text: m.body }) : null];
