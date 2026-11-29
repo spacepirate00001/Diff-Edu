@@ -160,16 +160,21 @@ export async function pokeWorker() {
 }
 // Recent sources with their question counts. -> [{...source, pending, approved, jobsFailed}]
 export async function loadSources() {
-  const s = await sel('sources', 'select=id,title,kind,class_level,status,parts_total,created_at,subject:subjects(name,name_bn)&order=created_at.desc&limit=30');
+  const s = await sel('sources', 'select=id,title,kind,class_level,subject_id,status,parts_total,created_at,subject:subjects(name,name_bn)&order=created_at.desc&limit=30');
   if (s.kind !== 'ok') return fail(s);
   const src = rows(s);
   if (!src.length) return { kind: 'ok', data: [] };
   const ids = list(src.map(x => x.id));
-  const [it, jb] = await Promise.all([sel('source_items', `select=source_id,status&source_id=${ids}&limit=10000`), sel('source_jobs', `select=source_id,status&source_id=${ids}&limit=2000`)]);
-  const pend = {}, appr = {}, bad = {};
+  const [it, jb] = await Promise.all([sel('source_items', `select=source_id,status&source_id=${ids}&limit=10000`), sel('source_jobs', `select=source_id,status,created_at&source_id=${ids}&order=created_at.desc&limit=3000`)]);
+  const pend = {}, appr = {}, bad = {}, have = {}, fin = {}, last = {};
   for (const x of rows(it)) { const m = x.status === 'pending' ? pend : x.status === 'approved' ? appr : null; if (m) m[x.source_id] = (m[x.source_id] || 0) + 1; }
-  for (const x of rows(jb)) if (x.status === 'failed') bad[x.source_id] = (bad[x.source_id] || 0) + 1;
-  const out = src.map(x => ({ ...x, subject_name: subjectName(x.subject), pending: pend[x.id] || 0, approved: appr[x.id] || 0, jobsFailed: bad[x.id] || 0 }));
+  for (const x of rows(jb)) {
+    have[x.source_id] = (have[x.source_id] || 0) + 1;
+    if (!last[x.source_id]) last[x.source_id] = x.created_at;
+    if (x.status === 'failed') bad[x.source_id] = (bad[x.source_id] || 0) + 1;
+    if (x.status === 'done') fin[x.source_id] = (fin[x.source_id] || 0) + 1;
+  }
+  const out = src.map(x => ({ ...x, subject_name: subjectName(x.subject), pending: pend[x.id] || 0, approved: appr[x.id] || 0, jobsFailed: bad[x.id] || 0, partsHave: have[x.id] || 0, partsDone: fin[x.id] || 0, lastPartAt: last[x.id] || null }));
   freeSpace(out, rows(jb));   // quietly, in the background
   return { kind: 'ok', data: out };
 }

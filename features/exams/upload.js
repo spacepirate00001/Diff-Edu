@@ -9,7 +9,7 @@ import { dataPage } from '../../ui/datapage.js';
 import { stateCard } from '../../ui/states.js';
 import { icon } from '../../ui/icons.js';
 import { bn, agoText } from '../../core/bn.js';
-import { LEVELS, KIND_BN, SOURCE_STATUS, sourceBusy, validateUpload, kindOfFile } from './logic.js';
+import { LEVELS, KIND_BN, SOURCE_STATUS, sourceBusy, sourceProgress, validateUpload, kindOfFile } from './logic.js';
 import { loadSubjects, loadSources, submitSource, pokeWorker, retryFailed, myLevels } from './data.js';
 
 export function uploadPage(ctx) {
@@ -64,7 +64,14 @@ export function uploadPage(ctx) {
     if (r.state === 'processed' && ++polls < 40) setTimeout(work, 600);
     else if (r.state === 'idle' && r.waiting && ++polls < 40) setTimeout(work, 8000);
   }
-  const statusChip = s => h('span', { class: 'de-chip ' + (s.status === 'done' ? 'de-chip--good' : s.status === 'failed' || s.status === 'partial' ? 'de-chip--bad' : 'de-chip--warn'), text: SOURCE_STATUS[s.status] || s.status });
+  const statusChip = s => { const pg = sourceProgress(s); return h('span', { class: 'de-chip ' + (s.status === 'done' ? 'de-chip--good' : s.status === 'failed' || s.status === 'partial' || pg?.stuck ? 'de-chip--bad' : 'de-chip--warn'), text: pg?.chip || SOURCE_STATUS[s.status] || s.status }); };
+  // A stalled upload: put its title, class and subject back in the form so the teacher only has to pick the same PDF again.
+  function resume(s) {
+    mode = 'file'; level = s.class_level || level; subject = s.subject_id || ''; drawMode(); drawLv(); drawSub(); loadSub();
+    title.input.value = s.title || ''; ackBox.checked = true; ack = true;
+    root.scrollIntoView?.({ behavior: 'smooth' }); fileIn.click?.();
+    toast('একই PDF আবার বাছুন, তারপর "জমা দিন" চাপুন');
+  }
   list = dataPage({
     key: null, load: () => loadSources(), isEmpty: d => !d.length,
     empty: () => h('p', { class: 'tc-sub', text: 'এখনো কিছু জমা দেওয়া হয়নি।' }),
@@ -72,8 +79,10 @@ export function uploadPage(ctx) {
       if (d.some(s => sourceBusy(s.status)) && polls === 0) { polls = 1; work(); }
       return [h('h2', { class: 'tc-h', text: 'আপনাদের জমা দেওয়া উৎস' }), h('div', { class: 'de-card' }, h('ul', { class: 'tc-list' }, ...d.map(s => h('li', { class: 'tc-rule' },
         h('div', { class: 'tc-row' }, h('div', { class: 'tc-grow' }, h('b', { text: s.title }), h('p', { class: 'tc-cap', text: `${KIND_BN[s.kind] || s.kind} · ক্লাস ${bn(s.class_level || '—')}${s.subject_name ? ' · ' + s.subject_name : ''} · ${agoText(s.created_at)}` })), statusChip(s)),
+        (() => { const pg = sourceProgress(s); return pg?.text ? h('p', { class: pg.stuck ? 'tc-err' : 'tc-sub', role: 'status', text: pg.text }) : null; })(),
         s.pending || s.approved ? h('p', { class: 'tc-sub', text: `${bn(s.pending)}টা প্রশ্ন অনুমোদনের অপেক্ষায়, ${bn(s.approved)}টা ব্যাংকে গেছে` }) : null,
         h('div', { class: 'tc-wrap' },
+          sourceProgress(s)?.stuck && !busy ? h('button', { class: 'de-btn de-btn--primary', type: 'button', onclick: () => resume(s), text: 'বাকিটা তুলুন' }) : null,
           s.pending ? h('button', { class: 'de-btn de-btn--primary', type: 'button', onclick: () => ctx.go('/more/approve/' + s.id), text: `প্রশ্ন দেখুন (${bn(s.pending)})` }) : null,
           s.jobsFailed ? h('button', { class: 'de-btn de-btn--secondary', type: 'button', onclick: async () => { const x = await retryFailed(s.id); toast(x === 'ok' ? 'আবার চেষ্টা শুরু হয়েছে' : 'এখন হলো না'); polls = 0; reload(); work(); }, text: `${bn(s.jobsFailed)}টা অংশ আবার চেষ্টা` }) : null))))),
         d.some(s => sourceBusy(s.status)) ? h('button', { class: 'de-btn de-btn--secondary', type: 'button', onclick: () => { polls = 0; work(); }, text: 'AI-কে আবার ডাকুন' }) : null];
