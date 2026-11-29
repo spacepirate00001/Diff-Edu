@@ -4,14 +4,14 @@ import { rpc } from './api.js';
 import { session } from './session.js';
 
 const EVERY = 2 * 60 * 1000;
-let timer = null, last = 0;
+let timer = null, last = 0, listening = false;
 const ping = () => { if (typeof document !== 'undefined' && document.hidden) return; if (!session.has()) return; last = Date.now(); rpc('ping_presence').catch(() => {}); };
 export const presence = {
   start() {
     if (timer || typeof document === 'undefined') return;
     ping();
     timer = setInterval(ping, EVERY);
-    document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - last > EVERY / 2) ping(); });
+    if (!listening) { listening = true; document.addEventListener('visibilitychange', () => { if (timer && !document.hidden && Date.now() - last > EVERY / 2) ping(); }); }
   },
   stop() { clearInterval(timer); timer = null; },
 };

@@ -16,6 +16,7 @@ const guard = createPayGuard();
 export const startPayment = (studentId, intent) => guard.run(intent.key, async () => {
   const r = await fn('payment-start', { key: intent.key, student_id: studentId, method: intent.method, amount: intent.amount, allocations: intent.allocations }, true);
   if (r.kind !== 'ok') { guard.forget(intent.key); return { kind: r.kind }; }
+  if (!r.data || typeof r.data !== 'object') { guard.forget(intent.key); return { kind: 'server' }; }   // an empty answer is not a started payment
   return { kind: 'ok', data: r.data };
 });
 export const paymentSession = () => session.uid();
