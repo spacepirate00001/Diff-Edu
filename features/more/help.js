@@ -21,5 +21,6 @@ export function helpPage() {
     q('নেট নেই, কাজ কি হারাবে?', 'না। যা করেছেন ফোনে রাখা থাকে, নেট এলে নিজে থেকে চলে যায়। "আরও → অফলাইন পেন্ডিং কাজ"-এ দেখতে পারবেন।'),
     q('লেখা ছোট লাগছে', '"আরও → থিম ও লেখার সাইজ"-এ গিয়ে "বড় লেখা" বেছে নিন।'),
     h('section', { class: 'de-card' }, h('h2', { class: 'de-row__title', text: 'অফিসের নম্বর' }), h('p', { class: 'big-phone', text: OFFICE_PHONE_BN }), callOfficeButton()),
+    h('section', { class: 'de-card' }, h('h2', { class: 'de-row__title', text: 'অ্যাপ চলছে না? ডেভেলপারকে বলুন' }), h('p', { class: 'de-row__sub help-a', text: 'অ্যাপে কোনো কারিগরি সমস্যা হলে এই নম্বরে জানান।' }), h('p', { class: 'big-phone', text: '০১৪০৪-৭৯৩২০২' }), h('a', { class: 'de-btn de-btn--secondary', href: 'tel:01404793202' }, 'কল করুন')),
     h('p', { class: 'more-ver', text: VERSION })) };
 }
