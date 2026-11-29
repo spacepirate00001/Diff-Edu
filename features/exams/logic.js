@@ -122,6 +122,19 @@ export function validateUpload({ kind, class_level, title, text, file, ack }) {
 }
 export const SOURCE_STATUS = { uploading: 'জমা হচ্ছে', queued: 'লাইনে আছে', processing: 'AI পড়ছে', done: 'প্রশ্ন তৈরি', partial: 'কিছু অংশ হয়নি', failed: 'হয়নি', retracted: 'ফেরত নেওয়া' };
 export const sourceBusy = s => ['uploading', 'queued', 'processing'].includes(s);
+// A source still "uploading" whose last part went up long ago is not uploading any more: the phone stopped (screen off, app closed, net gone).
+export const STALL_MS = 3 * 60 * 1000;
+// What to tell the teacher about a source's parts. s: { status, parts_total, partsHave, partsDone, jobsFailed, lastPartAt }, now: ms. -> { text, stuck, tone: 'good'|'bad'|'warn' } | null
+export function sourceProgress(s, now = Date.now()) {
+  const total = s.parts_total || 0, have = s.partsHave || 0, done = s.partsDone || 0;
+  if (s.status === 'uploading') {
+    const last = s.lastPartAt ? Date.parse(s.lastPartAt) : Date.parse(s.created_at);
+    if (!(now - last > STALL_MS)) return { text: total > 1 ? `${bn(have)}/${bn(total)} অংশ উঠেছে…` : null, stuck: false, tone: 'warn', n: have, total };
+    return { text: `${bn(have)}/${bn(total)} অংশ উঠে থেমে গেছে। একই PDF আবার বেছে "জমা দিন" চাপুন, বাকিটা ${bn(have + 1)} নম্বর অংশ থেকে উঠবে।`, stuck: true, tone: 'bad', n: have, total, chip: 'থেমে গেছে' };
+  }
+  if ((s.status === 'queued' || s.status === 'processing') && total > 1) return { text: `${bn(done)}/${bn(total)} অংশ AI পড়েছে${s.jobsFailed ? `, ${bn(s.jobsFailed)}টা হয়নি` : ''}`, stuck: false, tone: s.jobsFailed ? 'bad' : 'warn', n: done, total };
+  return null;
+}
 
 // ---- question approval ----
 export const QT = { mcq: 'বহুনির্বাচনী', short: 'সংক্ষিপ্ত', creative: 'সৃজনশীল', math: 'গণিত', other: 'অন্যান্য' };
