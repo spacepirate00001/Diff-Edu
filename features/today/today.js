@@ -115,7 +115,7 @@ export function staffToday(ctx) {
   const hi = h('h2', { class: 'staff-hi' });
   const paint = () => {
     const t = sky.apply(); if (!t) return;
-    hi.textContent = `${sky.greet(({ dawn: 'শুভ সকাল', morning: 'শুভ সকাল', noon: 'শুভ দুপুর', afternoon: 'শুভ অপরাহ্ন', dusk: 'শুভ সন্ধ্যা', twilight: 'শুভ সন্ধ্যা', night: 'শুভ রাত্রি' })[t.phase])}, ${firstName(ctx.me.full_name)}`;
+    hi.textContent = `${sky.greet(({ dawn: 'শুভ সকাল', morning: 'শুভ সকাল', noon: 'শুভ দুপুর', afternoon: 'শুভ অপরাহ্ন', dusk: 'শুভ সন্ধ্যা', twilight: 'শুভ সন্ধ্যা', night: 'শুভ রাত্রি' })[t.phase])}, ${firstName(ctx.me?.full_name)}`;
     line.textContent = sky.hasReal() ? bn(`${WX[t.cls]} · ${Math.round(sky.input().temperature_c)}°সে.`) : '';
     line.hidden = !line.textContent;
   };

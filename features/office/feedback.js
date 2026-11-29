@@ -35,8 +35,10 @@ function view(f, reload) {
   const sheet = openSheet({ title: KIND_BN[f.kind] || 'মতামত', content: h('div', { class: 'sheet-col' },
     h('p', { class: 'tc-body', style: { 'white-space': 'pre-wrap', 'overflow-wrap': 'anywhere' }, text: f.message }),
     h('p', { class: 'de-row__sub', text: [f.who?.full_name, ROLE_NAME[f.role] || f.role, f.screen ? `পাতা: ${f.screen}` : null, shortDate(f.created_at)].filter(Boolean).join(' · ') }),
-    h('button', { class: 'de-btn de-btn--primary', type: 'button', text: done ? 'আবার নতুন করে রাখুন' : 'দেখেছি, হয়ে গেছে', onclick: async () => {
+    h('button', { class: 'de-btn de-btn--primary', type: 'button', text: done ? 'আবার নতুন করে রাখুন' : 'দেখেছি, হয়ে গেছে', onclick: async e => {
+      const btn = e.currentTarget; if (btn.disabled) return; btn.disabled = true;
       const r = await request('PATCH', `/rest/v1/app_feedback?id=eq.${f.id}`, { status: done ? 'new' : 'done' }, { prefer: 'return=minimal' });
+      btn.disabled = false;
       if (r.kind !== 'ok') return toast(r.kind === 'offline' ? 'নেট নেই। নেট এলে আবার চেষ্টা করুন।' : 'হয়নি, আবার চেষ্টা করুন।');
       sheet.close(); reload();
     } })) });

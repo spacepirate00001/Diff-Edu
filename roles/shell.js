@@ -23,6 +23,7 @@ export function createShell(root, ctx, { fakeUpdate = false } = {}) {
   let page = null, tabId = null;
 
   const paintBells = () => {
+    if (!ctx.me) return;   // signed out meanwhile: nothing to paint
     const n = ctx.unread();
     document.querySelectorAll('.bell').forEach(b => {
       b.setAttribute('aria-label', n ? `ইনবক্স, ${bn(n)}টা নতুন` : 'ইনবক্স');

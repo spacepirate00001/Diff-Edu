@@ -49,14 +49,18 @@ export function qbankPage(ctx, query = {}) {
               const f = field({ label: 'নমুনা উত্তর (ছাত্ররা "উত্তর দেখি" চাপলে এটা দেখবে)', value: x.answer || '', multiline: true, rows: 6 });
               const save = h('button', { class: 'de-btn de-btn--primary', type: 'button', text: 'সংরক্ষণ', onclick: async () => {
                 const v = f.input.value.trim(); if (v.length > 4000) return f.error('৪০০০ অক্ষরের মধ্যে লিখুন');
+                if (save.disabled) return; save.disabled = true;
                 const r = await request('PATCH', `/rest/v1/question_bank?id=eq.${x.id}`, { answer: v }, { prefer: 'return=minimal' });
+                save.disabled = false;
                 if (r.kind === 'ok') { x.answer = v; document.querySelector('.de-sheet')?.remove(); document.querySelector('.de-sheet-scrim')?.remove(); toast('উত্তর সংরক্ষণ হয়েছে'); paint(); } else toast(r.kind === 'offline' ? 'নেট নেই' : 'হয়নি');
               } });
               openSheet({ title: 'নমুনা উত্তর', content: h('div', { class: 'sheet-col' }, f.el, save) });
             } }) : null,
             h('button', { class: 'de-btn de-btn--secondary', type: 'button', text: 'ব্যাংক থেকে বাদ দিন', onclick: async () => {
               if (!await confirmBox({ title: 'প্রশ্ন বাদ', text: 'এই প্রশ্ন ব্যাংক থেকে চলে যাবে। কুইজে আর আসবে না।', ok: 'বাদ দিন', danger: true })) return;
+              if (!x.id || x._deleting) return; x._deleting = true;
               const r = await request('DELETE', `/rest/v1/question_bank?id=eq.${x.id}`, undefined, { prefer: 'return=minimal' });
+              x._deleting = false;
               if (r.kind === 'ok') { const i = all.indexOf(x); if (i >= 0) all.splice(i, 1); rows.splice(rows.indexOf(x), 1); toast('বাদ দেওয়া হয়েছে'); paint(); } else toast(r.kind === 'offline' ? 'নেট নেই' : 'হয়নি');
             } }))), shown.length > 100 ? h('p', { class: 'tc-cap', text: 'প্রথম ১০০টা দেখানো হলো। ধরন, অধ্যায় বা খোঁজা দিয়ে কমান।' }) : null);
         };
