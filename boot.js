@@ -26,6 +26,7 @@ import { createShell } from './roles/shell.js';
 import { inbox } from './features/inbox/store.js';
 import { presence } from './core/presence.js';
 import { openSwitcher } from './features/switcher/child-switcher.js';
+import { installCrashWatch } from './core/crash.js';
 
 const root = document.getElementById('app');
 const params = new URLSearchParams(location.search);
@@ -239,4 +240,5 @@ async function start() {
   }
   router.start(navigate);
 }
+installCrashWatch();
 start().catch(e => { console.error(e); document.getElementById('boot-fail')?.classList.add('show'); });
