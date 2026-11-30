@@ -524,6 +524,8 @@
     button.type = "button";
     button.appendChild(icon("i-bell"));
     button.appendChild(el("span", "de-notice__text", bn(notice.text)));
+    // Tapping the strip opens the inbox, where every notice lives.
+    button.addEventListener("click", function () { window.location.hash = "#/inbox"; });
     return button;
   }
 
