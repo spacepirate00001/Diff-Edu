@@ -1,0 +1,74 @@
+/* Paper feel (inspired by stitched-felt tab bars): warm paper grain on every screen, dashed "stitches" inside cards, and a
+   floating-notch bottom bar. Cheap on purpose: ONE fixed grain layer (a tiny tiled image, no blend modes, no blur), plain
+   outlines for stitches, and the only animation is one number (--p) that moves the notch and the round tab button together. */
+
+/* ---- grain: one fixed layer over the whole app, taps pass through ---- */
+body::after {
+  content: ""; position: fixed; inset: 0; z-index: 2147483000; pointer-events: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' seed='7' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .36 0 0 0 0 .26 0 0 0 0 .14 0 0 0 1.5 -.62'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E");
+  background-size: 160px 160px; opacity: .5;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) body::after {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' seed='7' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .95 0 0 0 0 .88 0 0 0 0 .8 0 0 0 1.5 -.7'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E");
+    opacity: .2;
+  }
+}
+:root[data-theme="dark"] body::after {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' seed='7' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .95 0 0 0 0 .88 0 0 0 0 .8 0 0 0 1.5 -.7'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E");
+  opacity: .2;
+}
+@media print { body::after { display: none; } }
+
+/* ---- stitched cards: a soft dashed line a little inside the edge ---- */
+.de-card, .de-stat {
+  outline: 1.5px dashed color-mix(in srgb, var(--de-line-ui) 55%, transparent);
+  outline-offset: -6px;
+}
+.de-card:focus-visible, .de-stat:focus-visible { outline: var(--de-focus) solid var(--de-ring); outline-offset: var(--de-focus); }
+
+/* ---- floating-notch bottom bar ---- */
+@property --p { syntax: "<number>"; inherits: true; initial-value: 0; }
+.v6 .de-bottomnav, .de-bottomnav {
+  --n: 4; --p: calc((var(--i, 0) + .5) / var(--n));
+  --bar-h: 62px; --knob: 52px; --lift: 26px;      /* the round button's centre sits on the bar's top edge */
+  position: relative; display: grid; grid-template-columns: repeat(var(--n), 1fr);
+  padding: var(--lift) 10px calc(8px + env(safe-area-inset-bottom)); border: 0; background: transparent;
+  filter: drop-shadow(0 -1px 0 color-mix(in srgb, var(--de-line-ui) 35%, transparent)) drop-shadow(0 3px 6px rgba(59, 31, 66, .12));
+}
+.de-bottomnav::before {   /* the bar itself, with a round bite out of the top at --p */
+  content: ""; position: absolute; left: 10px; right: 10px; top: var(--lift); bottom: calc(8px + env(safe-area-inset-bottom));
+  border-radius: 22px; background: var(--de-raised); border: 1.5px solid var(--de-line);
+  -webkit-mask-image: radial-gradient(circle at calc(var(--p) * 100%) 0, transparent 35px, #000 36px);
+  mask-image: radial-gradient(circle at calc(var(--p) * 100%) 0, transparent 35px, #000 36px);
+}
+.de-bottomnav[data-none]::before { -webkit-mask-image: none; mask-image: none; }
+.de-bottomnav::after {   /* stitches along the inside of the bar */
+  content: ""; position: absolute; left: 16px; right: 16px; top: calc(var(--lift) + 7px); bottom: calc(14px + env(safe-area-inset-bottom));
+  border-radius: 16px; border: 1.5px dashed color-mix(in srgb, var(--de-line-ui) 45%, transparent); pointer-events: none;
+  -webkit-mask-image: radial-gradient(circle at calc(var(--p) * 100%) -7px, transparent 42px, #000 43px);
+  mask-image: radial-gradient(circle at calc(var(--p) * 100%) -7px, transparent 42px, #000 43px);
+}
+.de-bottomnav[data-none]::after { -webkit-mask-image: none; mask-image: none; }
+.v6 .de-bottomnav__item, .de-bottomnav__item { position: relative; z-index: 1; justify-content: flex-end; min-height: var(--bar-h); padding: 0 0 8px; gap: 2px; }
+.v6 .de-bottomnav__item .de-icon, .de-bottomnav__item .de-icon { box-sizing: content-box; width: 22px; height: 22px; padding: 0; border-radius: 0; background: transparent; margin-bottom: 2px; }
+.v6 .de-bottomnav__item.is-on .de-icon { background: transparent; opacity: 0; animation: none; }
+.de-bottomnav__item.is-on { color: var(--de-brand-text); font-weight: 700; }
+.v6 .de-bottomnav__badge, .de-bottomnav__badge { top: 8px; left: calc(50% + 6px); z-index: 3; }
+.de-bottomnav__item.is-on .de-bottomnav__badge { top: calc(-1 * var(--lift) + 2px); left: calc(50% + 14px); }
+
+.de-bottomnav__knob {   /* the raised round button: brand colour, cream ring, gold stitches */
+  position: absolute; z-index: 2; pointer-events: none; top: calc(var(--lift) - var(--knob) / 2);
+  left: calc(10px + (100% - 20px) * var(--p)); width: var(--knob); height: var(--knob); margin-left: calc(var(--knob) / -2);
+  display: grid; place-items: center; border-radius: 50%; background: var(--de-brand); color: var(--de-on-brand);
+  box-shadow: 0 0 0 4px var(--v6-page, var(--de-surface)), 0 6px 12px rgba(59, 31, 66, .3);
+}
+.de-bottomnav__knob::before { content: ""; position: absolute; inset: 4px; border-radius: 50%; border: 1.5px dashed var(--de-accent); }
+.de-bottomnav__knob .de-icon { width: 24px; height: 24px; }
+.de-bottomnav[data-none] .de-bottomnav__knob { display: none; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .de-bottomnav.is-moving { transition: --p 420ms cubic-bezier(.34, 1.45, .5, 1); }
+  .de-bottomnav.is-moving .de-bottomnav__knob > span { animation: pp-hop 420ms cubic-bezier(.3, 1.6, .5, 1); }
+  @keyframes pp-hop { 35% { transform: translateY(-9px) scale(1.12); } }
+}
