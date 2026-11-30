@@ -100,7 +100,7 @@ async function again(fnc, tries = 3) {
 // One source = one sources row, then each part (storage object first, then its job row), then "queued". Needs the net.
 // A PDF is cut in the browser into pieces of 3 pages (1 page overlap) and goes up piece by piece. If it stops half way, giving the same file again carries on from where it stopped.
 // -> { state: 'ok' } | { state: 'offline' | 'duplicate' | 'failed' | 'nolib' | 'bigpage', why? }   progress(done, total) is called after each part
-export async function submitSource({ kind, title, class_level, subject_id, text, file }, progress = () => {}) {
+export async function submitSource({ kind, title, class_level, subject_id, text, file, resumeId }, progress = () => {}) {
   const hash = await sha256(kind === 'text' ? text : file);
   let L = null, doc = null, pages = 0;
   if (kind === 'pdf') {
@@ -110,7 +110,16 @@ export async function submitSource({ kind, title, class_level, subject_id, text,
   const plan = kind === 'pdf' ? planRanges(1, pages) : null;
   let total = kind === 'text' ? textParts.length : kind === 'pdf' ? plan.length : 1;
   let id = uuid(), have = new Set();
-  const ins = await request('POST', '/rest/v1/sources', { id, coaching_id: coaching(), created_by: uid(), kind, title: title.trim(), class_level, subject_id: subject_id || null, file_hash: hash, parts_total: total, pii_ack: true, status: 'uploading' }, { prefer: 'return=minimal' });
+  let ins;
+  if (resumeId) {
+    // Carry on a source that stopped: the file was picked again from its card, so only the page plan has to fit, not the bytes.
+    const old = rows(await sel('sources', `select=id,status,parts_total&id=eq.${resumeId}&limit=1`))[0];
+    if (!old || old.status !== 'uploading') return { state: 'duplicate' };
+    if (kind !== 'pdf' || old.parts_total !== total) return { state: 'mismatch' };
+    id = resumeId;
+    for (const j of rows(await sel('source_jobs', `select=part_no&source_id=eq.${id}&limit=1000`))) have.add(j.part_no);
+    ins = { kind: 'ok' };
+  } else ins = await request('POST', '/rest/v1/sources', { id, coaching_id: coaching(), created_by: uid(), kind, title: title.trim(), class_level, subject_id: subject_id || null, file_hash: hash, parts_total: total, pii_ack: true, status: 'uploading' }, { prefer: 'return=minimal' });
   if (ins.kind === 'conflict' || ins.status === 409) {
     // Same file again: only a source that never finished uploading is carried on; a finished one is a real duplicate.
     const old = rows(await sel('sources', `select=id,status&file_hash=eq.${hash}&coaching_id=eq.${coaching()}&limit=1`))[0];
