@@ -27,12 +27,12 @@
   --de-accent-soft: #F6EFD3;
   --de-on-accent: #3D3112;        /* always dark text on gold */
 
-  --de-surface: #FAF8FA;          /* page background */
-  --de-raised: #FFFFFF;           /* cards, sheets, bottom bar */
+  --de-surface: #FBF6EA;          /* page background (warm paper cream) */
+  --de-raised: #FFFCF4;           /* cards, sheets, bottom bar (warm paper) */
   --de-ink: #1B171E;              /* text */
   --de-ink-muted: #5F5765;        /* secondary text (6.6:1 on surface) */
   --de-ink-disabled: #A79FAB;
-  --de-line: #E6E1E8;             /* decorative dividers, skeleton */
+  --de-line: #E7DEC9;             /* decorative dividers, skeleton */
   --de-line-ui: #8C8492;          /* borders of controls (input, stepper, check): 3:1 */
   --de-scrim: rgba(27, 23, 30, 0.45);   /* behind a sheet */
 
