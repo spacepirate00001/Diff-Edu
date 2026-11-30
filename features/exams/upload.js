@@ -14,7 +14,7 @@ import { loadSubjects, loadSources, submitSource, pokeWorker, retryFailed, myLev
 
 export function uploadPage(ctx) {
   const root = h('div', { class: 'tc-page' });
-  let mode = 'file', level = null, subject = '', subjects = [], file = null, ack = false, busy = false, dead = false, polls = 0, list = null;
+  let resumeId = null, mode = 'file', level = null, subject = '', subjects = [], file = null, ack = false, busy = false, dead = false, polls = 0, list = null;
   const title = field({ label: 'নাম', maxlength: 200, help: 'যেমন: ৬ষ্ঠ শ্রেণি গণিত, অধ্যায় ৩' });
   const text = field({ label: 'লেখা', multiline: true, rows: 8, help: 'বই বা প্রশ্নপত্রের লেখা এখানে পেস্ট করুন' });
   const fileIn = h('input', { class: 'tc-file', type: 'file', accept: '.pdf,application/pdf,image/*,.txt,.md,text/plain', 'aria-label': 'ফাইল বাছুন' });
@@ -28,7 +28,7 @@ export function uploadPage(ctx) {
   const drawSub = () => subBox.replaceChildren(subjects.length ? chipRow('বিষয় (ঐচ্ছিক)', subjects.map(s => chip(s.name_bn || s.name, s.id === subject, () => { subject = subject === s.id ? '' : s.id; drawSub(); }))) : '');
   async function loadSub() { subjects = []; drawSub(); if (!level) return; const r = await loadSubjects(level); if (r.kind === 'ok' && !dead) { subjects = r.data; drawSub(); } }
   fileIn.addEventListener('change', () => {
-    file = fileIn.files?.[0] || null; fileErr.textContent = '';
+    file = fileIn.files?.[0] || null; fileErr.textContent = ''; if (!file) resumeId = null;
     fileInfo.textContent = file ? `${KIND_BN[kindOfFile(file)] || 'ফাইল'} · ${bn((file.size / 1048576).toFixed(1))} MB` : '';
     if (file && !title.input.value) title.input.value = file.name.replace(/\.[^.]+$/, '').slice(0, 200);
   });
@@ -43,15 +43,16 @@ export function uploadPage(ctx) {
     if (v.errors.class_level) toast(v.errors.class_level);
     if (!v.ok) return;
     busy = true; go.disabled = true; go.textContent = 'জমা হচ্ছে…';
-    const r = await submitSource({ kind, title: title.input.value, class_level: level, subject_id: subject, text: text.input.value, file }, (n, t) => { go.textContent = t > 1 ? `জমা হচ্ছে… ${bn(n)}/${bn(t)} অংশ` : 'জমা হচ্ছে…'; });
+    const r = await submitSource({ kind, title: title.input.value, class_level: level, subject_id: subject, text: text.input.value, file, resumeId }, (n, t) => { go.textContent = t > 1 ? `জমা হচ্ছে… ${bn(n)}/${bn(t)} অংশ` : 'জমা হচ্ছে…'; });
     busy = false; go.disabled = false; go.textContent = 'জমা দিন';
+    if (r.state === 'mismatch') return toast('এই PDF-এর পাতা সংখ্যা আগেরটার সাথে মেলে না। যে PDF আগে দিয়েছিলেন ঠিক সেটাই বাছুন।');
     if (r.state === 'duplicate') return toast('এই ফাইল বা লেখা আগেই দেওয়া হয়েছে। নিচের তালিকা দেখুন।');
     if (r.state === 'offline') return saveBar.show('failed', { text: 'নেট নেই। ফাইল যায়নি, নেট এলে আবার দিন।', onRetry: () => go.click() });
     if (r.state === 'nolib') return saveBar.show('failed', { text: 'PDF কাটার অংশ লোড হয়নি। নেট দেখে আবার চেষ্টা করুন।', onRetry: () => go.click() });
     if (r.state === 'bigpage') return saveBar.show('failed', { text: 'PDF-এর একটা পাতাই খুব বড়। ফাইলটা ছোট করে দিন।' });
     if (r.state !== 'ok') return saveBar.show('failed', { text: 'সব অংশ যায়নি। "জমা দিন" আবার চাপুন, যেখানে থেমেছিল সেখান থেকে চলবে।', onRetry: () => go.click() });
     saveBar.show('saved', { text: 'জমা হয়েছে। AI প্রশ্ন বানাচ্ছে।' });
-    title.input.value = ''; text.input.value = ''; fileIn.value = ''; file = null; fileInfo.textContent = ''; ackBox.checked = false; ack = false;
+    title.input.value = ''; text.input.value = ''; fileIn.value = ''; file = null; fileInfo.textContent = ''; ackBox.checked = false; ack = false; resumeId = null;
     polls = 0; list?.reload(); work();
   });
 
@@ -68,7 +69,7 @@ export function uploadPage(ctx) {
   // A stalled upload: put its title, class and subject back in the form so the teacher only has to pick the same PDF again.
   function resume(s) {
     mode = 'file'; level = s.class_level || level; subject = s.subject_id || ''; drawMode(); drawLv(); drawSub(); loadSub();
-    title.input.value = s.title || ''; ackBox.checked = true; ack = true;
+    title.input.value = s.title || ''; ackBox.checked = true; ack = true; resumeId = s.id;
     root.scrollIntoView?.({ behavior: 'smooth' }); fileIn.click?.();
     toast('একই PDF আবার বাছুন, তারপর "জমা দিন" চাপুন');
   }
