@@ -4,6 +4,7 @@
 // continues the SAME payment instead of making another one.
 import { h } from '../../ui/dom.js';
 import { icon } from '../../ui/icons.js';
+import { setBusy, loader } from '../../ui/extras.js';
 import { openSheet } from '../../ui/sheet.js';
 import { toast } from '../../ui/toast.js';
 import { bn, money } from '../../core/bn.js';
@@ -43,7 +44,7 @@ export function openPay({ kid, fees, onDone }) {
     const b = buildIntent({ studentId: kid.id, fees: feesFor(), method, amount: amountOf() });
     if (!b.ok) return say(h('p', { class: 'pay__lead', text: 'টাকার হিসাব মিলছে না। পাতাটা বন্ধ করে আবার খুলুন।' }), callOffice);
     const go = h('button', { class: 'de-btn de-btn--primary', type: 'button', text: 'নিশ্চিত, শুরু করি' });
-    go.addEventListener('click', () => { if (busy) return; busy = true; go.disabled = true; go.textContent = 'শুরু হচ্ছে…'; start(b.intent); });   // one tap only: the button is dead after the first
+    go.addEventListener('click', () => { if (busy) return; busy = true; go.disabled = true; go.textContent = 'শুরু হচ্ছে…'; setBusy(go, true); start(b.intent); });   // one tap only: the button is dead after the first
     say(h('div', { class: 'pay__sum' }, h('span', { text: 'মোট' }), h('b', { text: money(b.intent.amount) }), h('span', { text: `${METHODS[method]}-এ · ${kid.name}` })),
       h('p', { class: 'de-row__sub', text: 'এরপর আপনাকে কয়েকটা ধাপ দেখানো হবে। টাকা পাঠালে কিছুক্ষণের মধ্যে রসিদ এখানে আসবে।' }), go,
       h('button', { class: 'de-btn de-btn--text', type: 'button', onclick: () => { busy = false; choose(); }, text: 'পিছনে যান' }));
@@ -51,7 +52,7 @@ export function openPay({ kid, fees, onDone }) {
   // ---- 3. start ----
   async function start(intent) {
     if (net.isOffline()) { busy = false; return failed('offline', intent); }
-    say(h('p', { class: 'pay__lead', role: 'status', text: 'শুরু হচ্ছে, একটু অপেক্ষা করুন…' }));
+    say(h('p', { class: 'pay__lead de-inline-load', role: 'status' }, loader('wave'), 'শুরু হচ্ছে, একটু অপেক্ষা করুন…'));
     const r = await startPayment(kid.id, intent);
     if (stopped) return;
     busy = false;

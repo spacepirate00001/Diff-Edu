@@ -8,6 +8,7 @@
 //     this works from the student's own app (step 3); a guardian sees a kind "not here" line. The sheet is offered only when the mode is on.
 // Always: 20 questions a day counted on the phone (the server is the real limit), only study questions (off-topic gets a kind redirect and
 // is NOT counted), phone numbers and long digit runs are removed before anything leaves the phone, and the privacy line is shown.
+import { loader } from '../../ui/extras.js';
 import { h } from '../../ui/dom.js';
 import { openSheet } from '../../ui/sheet.js';
 import { fn } from '../../core/api.js';
@@ -80,7 +81,7 @@ export function openDiffy({ ctx, kid, student = false }) {
     busy = true; chips.hidden = true; input.value = '';
     add(h('div', { class: 'de-msg de-msg--me', text: q }));
     if (isOffTopic(q)) { bot(OFF_REPLY); busy = false; return; }          // off-topic: kind redirect, nothing sent, nothing counted
-    const dots = add(h('div', { class: 'de-msg de-msg--bot', role: 'status', 'aria-label': 'ডিফি লিখছে' }, h('span', { class: 'de-dots' }, h('i'), h('i'), h('i'))));
+    const dots = add(h('div', { class: 'de-msg de-msg--bot', role: 'status', 'aria-label': 'ডিফি লিখছে' }, loader('bounce')));
     const r = await askDiffy(q, { kid, history });
     dots.remove(); busy = false;
     if (r.kind === 'ok') {

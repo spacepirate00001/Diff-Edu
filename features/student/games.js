@@ -2,6 +2,7 @@
 // This file is loaded only when a student opens "খেলা -> শেখার খেলা".
 import { h } from '../../ui/dom.js';
 import { aicon } from '../../ui/aicons.js';
+import { gooBurst } from '../../ui/extras.js';
 import { confetti, countUp, fx, stats, MISSION } from './fx.js';
 import { emptyState, loading, stateCard } from '../../ui/states.js';
 import { sel, rpc, rows } from '../../core/api.js';
@@ -69,6 +70,7 @@ export function gamePage(ctx, game) {
             h('p', { class: 'de-row__sub', text: `আজ আরও ${bn(Math.floor((+res.data || 0) / 60))} মিনিট খেলা যাবে।` }),
             h('div', { class: 'st-actions' }, h('button', { class: 'de-btn de-btn--primary', type: 'button', onclick: () => { root.replaceChildren(); start(); }, text: 'আবার খেলো' }), h('button', { class: 'de-btn de-btn--secondary', type: 'button', onclick: () => ctx.replace('/play/games'), text: 'অন্য খেলা' }))));
           root.querySelector('#page-title')?.focus({ preventScroll: true });
+          if (great || st.isBest) setTimeout(() => gooBurst(root.querySelector('.gx-big')), 320);   // the points melt out in gold and plum blobs
         } else root.replaceChildren(stateCard({ kind: res.kind === 'offline' ? 'offline' : 'error', title: res.kind === 'offline' ? 'ইশ, নেট হারিয়ে গেছে' : 'স্কোর জমা হয়নি', text: res.kind === 'offline' || res.kind === 'server' ? 'নেট চালু করে আবার পাঠাও। তোমার ফল আছে।' : gameError(res.data?.message), action: res.kind === 'offline' || res.kind === 'server' ? 'আবার পাঠাও' : 'খেলার তালিকা', onAction: res.kind === 'offline' || res.kind === 'server' ? send : () => ctx.replace('/play/games') }));
       };
       send();
