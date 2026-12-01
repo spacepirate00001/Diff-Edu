@@ -36,6 +36,7 @@ export function chatListPage(ctx) {
   return { node: root, destroy() { dead = true; } };
 }
 
+const seenMsgs = new Map();   // thread -> message ids already on screen
 export function chatPage(ctx, peerId) {
   const root = h('div', { class: 'st-page' });
   let dead = false, phrases = [];
@@ -59,6 +60,9 @@ export function chatPage(ctx, peerId) {
       ? msgs.map(m => h('div', { class: 'de-msg ' + (m.mine ? 'de-msg--me' : 'de-msg--bot') }, h('span', { class: 'chat-who', text: `${m.mine ? 'তুমি' : peer.full_name} · ${when(m.sent_at)}` }), h('span', { text: m.label }),
         m.mine ? null : h('button', { class: 'de-msg__t', type: 'button', 'aria-label': `জানাও: ${m.label}`, onclick: () => report(m), text: 'জানাও' })))
       : [emptyState('এখনো কোনো বার্তা নেই', 'নিচ থেকে বাক্য বা স্টিকার বেছে নাও।')]));
+    // only a bubble that arrived since the last paint of this thread slides in (the first paint of a thread, or a re-paint, never replays old ones)
+    const had = seenMsgs.get(peerId); seenMsgs.set(peerId, new Set(msgs.map(m => m.message_id)));
+    if (had) [...log.children].forEach((el, i) => { if (msgs[i] && !had.has(msgs[i].message_id)) el.classList.add('is-new'); });
     const send = async b => {
       b.disabled = true;
       const t = await rpc('open_chat_thread', { p_other: peerId });

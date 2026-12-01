@@ -3,6 +3,7 @@
 // (compute_report_scores); the app only shows them and never changes them.
 import { h } from '../../ui/dom.js';
 import { icon } from '../../ui/icons.js';
+import { switchEl, liquid } from '../../ui/extras.js';
 import { emptyState } from '../../ui/states.js';
 import { toast } from '../../ui/toast.js';
 import { childPage } from '../../ui/datapage.js';
@@ -77,10 +78,11 @@ export const reportPage = () => childPage({
     const box = h('div', { class: 'gx-reports' });
     const paint = () => {
       const on = showRank();
-      box.replaceChildren(
-        h('button', { class: 'cswitch' + (on ? ' is-on' : ''), type: 'button', 'aria-pressed': String(on), onclick: () => { store.set(RANK_KEY, on ? '0' : '1'); paint(); } },
+      const sw = h('button', { class: 'cswitch' + (on ? ' is-on' : ''), type: 'button', 'aria-pressed': String(on), onclick: () => { store.set(RANK_KEY, on ? '0' : '1'); paint(); } },
           h('span', { class: 'cswitch__t' }, h('b', { text: 'ক্লাস পজিশন দেখানো হবে' }), h('span', { class: 'cswitch__d', text: on ? 'কার্ডে ও প্রিন্টে অবস্থান থাকবে।' : 'অবস্থান ছাড়া দেখা ও প্রিন্ট হবে।' })),
-          h('span', { class: 'cswitch__state', 'aria-hidden': 'true' }, on ? icon('check') : null, h('span', { text: on ? 'চালু' : 'বন্ধ' }))),
+          h('span', { class: 'cswitch__state', 'aria-hidden': 'true' }, h('span', { text: on ? 'চালু' : 'বন্ধ' }), switchEl())));
+      liquid(sw, 'rank', on);
+      box.replaceChildren(sw,
         ...cards.map(c => cardView(c, kid, on, go)));
     };
     paint();

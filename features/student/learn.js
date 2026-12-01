@@ -1,6 +1,7 @@
 // "পড়া" tab and its pages: syllabus, homework, quizzes (take, result, stars), mistake notebook, online exam list, merit list (flag). Notes/videos, revision plan,
 // exam marks and the report card reuse the pages already built for the guardian (features/study/pages.js, report.js): for a student the "child" is the student.
 import { h } from '../../ui/dom.js';
+import { gooBurst } from '../../ui/extras.js';
 import { navRow } from '../../ui/navrow.js';
 import { emptyState, loading, stateCard, staleBanner } from '../../ui/states.js';
 import { cache } from '../../core/cache.js';
@@ -134,6 +135,7 @@ export function quizPage(ctx, id) {
           local.wrong.length ? h('button', { class: 'de-btn de-btn--secondary', type: 'button', onclick: () => ctx.go('/learn/mistakes'), text: 'ভুল শুধরে নেওয়ার খাতা দেখো' }) : null,
           h('button', { class: 'de-btn de-btn--text', type: 'button', onclick: play, text: 'আবার খেলো' }))));
       root.querySelector('#page-title')?.focus({ preventScroll: true });
+      if (stars) setTimeout(() => gooBurst(root.querySelector('.de-sticker--sunny')), 360);   // new stars burst out of the sticker
     }
     play();
   })();

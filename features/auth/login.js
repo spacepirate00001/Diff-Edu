@@ -1,6 +1,7 @@
 // P4: login with a mobile number or id and a 4-6 digit PIN. Same account as the old app (own session, see core/session.js).
 import { h } from '../../ui/dom.js';
 import { fullPage } from '../../ui/page.js';
+import { setBusy } from '../../ui/extras.js';
 import { field } from '../../ui/field.js';
 import { createPinPad } from '../../ui/pinpad.js';
 import { session } from '../../core/session.js';
@@ -22,14 +23,14 @@ export function login(ctx) {
   function fail(text) { msg.textContent = text; msg.hidden = false; id.error(text.startsWith('আইডি') ? ' ' : ''); }
   async function submit() {
     if (busy || go.disabled) return;
-    busy = true; go.textContent = 'একটু অপেক্ষা…'; go.classList.add('is-loading'); pad.busy(true); msg.hidden = true; update();
+    busy = true; go.textContent = 'একটু অপেক্ষা…'; setBusy(go, true); pad.busy(true); msg.hidden = true; update();
     const r = await session.signIn(id.input.value, pad.value());
     let kind = r.ok ? 'ok' : r.kind;
     if (r.ok) {
       const me = await loadMe();
       if (!me.me) { await session.signOut(); kind = me.kind === 'noprofile' ? 'noprofile' : me.kind === 'offline' ? 'offline' : 'busy'; }
     }
-    busy = false; go.textContent = 'ঢুকুন'; go.classList.remove('is-loading'); pad.busy(false);
+    busy = false; go.textContent = 'ঢুকুন'; setBusy(go, false); pad.busy(false);
     if (kind === 'ok') { rememberId(remember.checked ? loginId(id.input.value) : ''); pad.destroy(); await ctx.afterSignIn(); return; }
     fail(loginMessage(kind, r.retryAfter));
     pad.clear(); pad.error(''); update();

@@ -1,16 +1,24 @@
 // The five screen states, always the same look and words (spec 2.1): loading, empty, offline, error, no permission.
 import { h } from './dom.js';
 import { icon } from './icons.js';
+import { loader } from './extras.js';
 import { bn, agoText } from '../core/bn.js';
 
 export function loading(n = 3) {
   const box = h('div', { class: 'de-states', role: 'status', 'aria-live': 'polite' }, h('span', { class: 'sr-only', text: 'লোড হচ্ছে' }));
+  box.append(h('div', { class: 'de-states__head', 'aria-hidden': 'true' }, loader('diamond'), h('span', { text: 'লোড হচ্ছে…' })));
   for (let i = 0; i < n; i++) box.append(h('span', { class: 'de-skeleton de-skeleton--card', 'aria-hidden': 'true' }));
   // after 10 seconds one more line, then the caller shows the error state
-  const slow = h('p', { class: 'de-row__sub', hidden: true, text: 'নেট ধীর, একটু অপেক্ষা করুন' });
+  const slow = h('p', { class: 'de-row__sub de-states__slow', hidden: true }, loader('pixel'), 'নেট ধীর, একটু অপেক্ষা করুন');
   box.append(slow);
   const t = setTimeout(() => { slow.hidden = false; }, 10000);
   box.addEventListener('de-gone', () => clearTimeout(t));
+  // the shimmer stops while the skeleton is off screen (a loop that nobody sees is wasted battery)
+  if (typeof IntersectionObserver === 'function') {
+    const io = new IntersectionObserver(es => box.classList.toggle('is-offscreen', !es[es.length - 1].isIntersecting));
+    io.observe(box);
+    box.addEventListener('de-gone', () => io.disconnect());
+  }
   return box;
 }
 // kind: 'empty' | 'offline' | 'error' | 'forbidden' | 'unavailable'

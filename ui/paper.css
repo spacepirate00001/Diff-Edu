@@ -67,14 +67,24 @@ body::after {
 .de-bottomnav__knob .de-icon { width: 24px; height: 24px; }
 .de-bottomnav[data-none] .de-bottomnav__knob { display: none; }
 
+/* The round button rides on transform (not on left) where the browser knows container units, so the glide never touches layout.
+   Only the notch mask still follows --p (paint only, a small strip). */
+@supports (width: 1cqw) {
+  .de-bottomnav { container-type: inline-size; }
+  .de-bottomnav__knob { left: 10px; transform: translateX(calc((100cqw - 20px) * var(--p))); }
+}
 @media (prefers-reduced-motion: no-preference) {
-  .de-bottomnav.is-moving { transition: --p 420ms cubic-bezier(.34, 1.45, .5, 1); }
-  .de-bottomnav.is-moving .de-bottomnav__knob > span { animation: pp-hop 420ms cubic-bezier(.3, 1.6, .5, 1); }
+  .de-bottomnav.is-moving { transition: --p var(--de-dur-slow) cubic-bezier(.34, 1.45, .5, 1); }
+  .de-bottomnav.is-moving .de-bottomnav__knob > span { animation: pp-hop var(--de-dur-slow) var(--de-ease-spring-pop); }
   @keyframes pp-hop { 35% { transform: translateY(-9px) scale(1.12); } }
+  /* the knob answers the finger too: the current tab's bubble dips a little while it is held */
+  .de-bottomnav__knob > span { transition: transform var(--de-dur-fast) var(--de-ease-spring-pop); }
+  .de-bottomnav:has(.de-bottomnav__item.is-on:active) .de-bottomnav__knob > span { transform: scale(0.92); transition-duration: var(--de-dur-instant); }
 }
 
 /* ---- pull-to-refresh scene (ui/pullscene.js): a pixel sky slides in under the top bar; the page itself does not bounce ---- */
 .shell { position: relative; }
+html, body { overscroll-behavior-y: none; }
 .shell-main { overscroll-behavior-y: contain; }
-.pullscene { position: absolute; left: 0; right: 0; height: 116px; z-index: 30; pointer-events: none; visibility: hidden; will-change: transform, clip-path; }
+.pullscene { position: absolute; left: 0; right: 0; height: 116px; z-index: 30; pointer-events: none; visibility: hidden; }
 .pullscene canvas { display: block; }

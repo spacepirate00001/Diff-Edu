@@ -67,23 +67,26 @@ function memoryPairs(root, done, rnd = Math.random, { cls = 5 } = {}) {
   const pool = cls <= 3 ? PICS : cls <= 6 ? EASY_WORDS : [...EASY_WORDS, ...HARD_WORDS];
   const chosen = GameLogic.shuffle(pool, rnd).slice(0, n);
   const deck = GameLogic.shuffle(chosen.flatMap(([a, b], id) => [{ id, text: a }, { id, text: b }]), rnd);
-  let open = [], gone = new Set(), busy = false, misses = 0, timer;
+  let open = [], gone = new Set(), busy = false, misses = 0, timer, timer2;
   const info = () => hud.set({ text: bn(`${gone.size / 2}/${n} জোড়া · ${misses} ভুল`) });
   const cards = deck.map((c, i) => h('button', { class: 'st-card' + (c.text.length > 2 ? ' st-card--w' : ''), type: 'button', 'aria-label': `কার্ড ${bn(i + 1)}`, text: '?', onclick: () => flip(i) }));
-  const refresh = () => cards.forEach((b, i) => { const up = open.includes(i) || gone.has(i); b.textContent = up ? deck[i].text : '?'; b.classList.toggle('is-gone', gone.has(i)); b.setAttribute('aria-disabled', gone.has(i) ? 'true' : 'false'); });
+  // a card that turns over (up or back down) plays one half-turn; a matched pair pops once; a missed pair shakes (CSS: .st-turn, .st-match, .st-miss)
+  const replay = (b, cls) => { b.classList.remove('st-turn', 'st-match', 'st-miss'); void b.offsetWidth; b.classList.add(cls); };
+  const refresh = (hit = []) => cards.forEach((b, i) => { const up = open.includes(i) || gone.has(i), was = b.dataset.up === '1'; b.textContent = up ? deck[i].text : '?'; b.classList.toggle('is-gone', gone.has(i)); b.classList.toggle('is-up', up); b.setAttribute('aria-disabled', gone.has(i) ? 'true' : 'false');
+    if (up !== was) { b.dataset.up = up ? '1' : '0'; replay(b, hit.includes(i) ? 'st-match' : 'st-turn'); } });
   function flip(i) {
     if (busy || gone.has(i) || open.includes(i)) return;
     open.push(i); fx.tick(); refresh();
     if (open.length < 2) return;
     const [a, b] = open;
     if (deck[a].id === deck[b].id) {
-      gone.add(a); gone.add(b); open = []; fx.ok(gone.size / 2); refresh(); info();
+      gone.add(a); gone.add(b); open = []; fx.ok(gone.size / 2); refresh([a, b]); info();
       if (gone.size === deck.length) { const allowed = Math.ceil(n / 2); done({ correct: Math.max(1, n - Math.max(0, Math.floor((misses - allowed + 1) / 2))), total: n, seconds: secs(t0) }); }
-    } else { misses++; busy = true; fx.bad(); info(); timer = setTimeout(() => { open = []; busy = false; refresh(); }, 900); }
+    } else { misses++; busy = true; fx.bad(); info(); timer = setTimeout(() => { replay(cards[a], 'st-miss'); replay(cards[b], 'st-miss'); }, 380); timer2 = setTimeout(() => { open = []; busy = false; refresh(); }, 900); }
   }
   root.replaceChildren(hud.el, sub('দুটো করে কার্ড উল্টে একই জোড়া মেলাও। কম ভুল করলে পুরো পয়েন্ট!'), h('div', { class: 'st-cards' }, ...cards));
   info();
-  return () => clearTimeout(timer);
+  return () => { clearTimeout(timer); clearTimeout(timer2); };
 }
 
 // ---- অক্ষর সাজাও: six words, a hint button. The word counts as right only if it was built without a hint and right the first time ----
