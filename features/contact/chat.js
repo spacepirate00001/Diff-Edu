@@ -32,6 +32,7 @@ export async function sendMessage(me, kid, text) {
   return { result: 'failed', row };
 }
 
+const seenMsgs = new Map();   // child -> message ids already on screen
 export function chatPage(ctx) {
   const me = ctx.me;
   const page = childPage({
@@ -44,6 +45,8 @@ export function chatPage(ctx) {
         log.replaceChildren(...(all.length ? all.map(m => h('div', { class: 'de-msg ' + (m.mine ? 'de-msg--me' : 'de-msg--bot') },
           h('span', { class: 'chat-who', text: `${m.mine ? 'আপনি' : m.who} · ${dhakaDay(m.created_at) === dhakaDay() ? clockText(m.created_at) : shortDate(m.created_at)}` }), h('span', { text: m.body }), m.kept ? h('span', { class: 'de-msg__sub', text: 'ফোনে রাখা আছে, নেট এলে যাবে' }) : null))
           : [emptyState('এখনো কোনো বার্তা নেই', `${kid.name}-এর শিক্ষকদের জন্য প্রথম বার্তা লিখুন।`)]));
+        const had = seenMsgs.get(kid.id ?? kid.name), now = new Set(all.map(m => m.id)); seenMsgs.set(kid.id ?? kid.name, now);
+        if (had && all.length) [...log.children].forEach((el, i) => { if (all[i] && !had.has(all[i].id)) el.classList.add('is-new'); });   // only a bubble that is new since the last paint slides in
         log.scrollTop = log.scrollHeight;
       };
       const box = h('textarea', { class: 'de-field__input chat-box', rows: '2', maxlength: String(MAX_LEN), 'aria-label': 'আপনার বার্তা', placeholder: 'এখানে বার্তা লিখুন' });

@@ -6,17 +6,20 @@ import { request, sel, rows } from '../../core/api.js';
 import { outbox } from '../../core/outbox-app.js';
 import { session } from '../../core/session.js';
 import { bn } from '../../core/bn.js';
+import { countUp } from '../student/fx.js';
 import { examStartMessage, attemptResult } from '../student/logic.js';
 
 const load = () => new Promise((res, rej) => {
   if (globalThis.DeExam) return res();
   const s = document.createElement('script'); s.src = 'features/exam/exam.js'; s.onload = res; s.onerror = rej; document.head.append(s);
 });
+// the score counts up from zero, the total stays put (final number at once with reduced motion)
+const bigScore = a => { const el = h('b', { class: 'gx-big' }); countUp(el, a.score, v => `${bn(v)}/${bn(a.total)}`, 700); return el; };
 async function showResult(box, attemptId, ctx) {
   const r = await sel('exam_attempts', `select=id,score,total,submitted_at&id=eq.${attemptId}`);
   const a = r.kind === 'ok' ? attemptResult(rows(r)[0]) : null;
   box.append(h('section', { class: 'de-card exam-result', 'aria-live': 'polite' },
-    a ? [h('span', { class: 'de-row__sub', text: 'তোমার ফল' }), h('b', { class: 'gx-big', text: `${bn(a.score)}/${bn(a.total)}` }),
+    a ? [h('span', { class: 'de-row__sub', text: 'তোমার ফল' }), bigScore(a),
       h('span', { class: 'de-row__sub', text: a.pct >= 80 ? 'খুব ভালো করেছ!' : a.pct >= 50 ? 'ভালো চেষ্টা! ভুলগুলো আবার দেখে নিলে আরও ভালো হবে।' : 'চেষ্টা করেছ, এটাই আসল। শিক্ষকের সাথে বসে ভুলগুলো ঠিক করে নিও।' })]
       : h('span', { class: 'de-row__sub', text: 'ফল একটু পরে "পরীক্ষার ফল"-এ দেখতে পাবে।' }),
     h('button', { class: 'de-btn de-btn--primary', type: 'button', onclick: () => ctx.replace('/learn/exams'), text: 'পরীক্ষার তালিকায় যাও' })));

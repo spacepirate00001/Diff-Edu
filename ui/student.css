@@ -96,10 +96,11 @@
 .gm-hearts { letter-spacing: 2px; }
 .gm-snd { min-height: 36px; padding: 0 var(--de-s2); }
 .gm-bar { height: 10px; border-radius: 99px; background: var(--de-line-ui); overflow: hidden; }
-.gm-bar > i { display: block; height: 100%; width: 100%; background: var(--de-brand); border-radius: inherit; transition: width 0.12s linear; }
+.gm-bar > i { display: block; height: 100%; width: 100%; background: var(--de-brand); border-radius: inherit; transform-origin: 0 50%; transition: transform 140ms linear, background-color var(--de-t-fast, 180ms) var(--de-ease, ease); }   /* the time bar is a scaleX (fx.js), draining in a straight line on purpose */
+.gm-hp > i { transform: none; transition: width var(--de-dur-base, 260ms) var(--de-ease, ease), background-color 180ms; }   /* the monster's life bar still moves by width, in one soft glide */
 .gm-bar.is-low > i { background: var(--de-bad-solid); }
 .gm-combo { min-height: 28px; text-align: center; font: var(--de-heading); color: var(--de-brand-text); }
-.gm-combo.pop { animation: gm-pop 0.35s ease-out; }
+.gm-combo.pop { animation: gm-pop 340ms var(--de-ease-spring, cubic-bezier(0.34, 1.56, 0.64, 1)); }
 .gm-box { display: flex; flex-direction: column; }
 .gm-ans { min-height: 56px; display: flex; align-items: center; justify-content: center; font: var(--de-display); color: var(--de-brand-text); border-bottom: 3px solid var(--de-line-ui); }
 .gm-pad { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--de-s2); }
@@ -116,9 +117,9 @@
 .gm-dots i.is-on { background: var(--de-good-solid); border-color: var(--de-good-solid); }
 .gm-best { color: var(--de-brand-text); }
 .st-card--w { font-size: 15px; line-height: 1.333; padding: 4px; overflow-wrap: anywhere; }
-.gm-shake { animation: gm-shake 0.3s; }
-@keyframes gm-pop { 0% { transform: scale(0.6); opacity: 0.2; } 60% { transform: scale(1.25); } 100% { transform: scale(1); opacity: 1; } }
-@keyframes gm-shake { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-6px); } 75% { transform: translateX(6px); } }
+.gm-shake { animation: gm-shake 380ms var(--de-ease, ease); }
+@keyframes gm-pop { from { transform: scale(0.7); opacity: 0.2; } }
+@keyframes gm-shake { 0%, 100% { transform: translateX(0); } 18% { transform: translateX(-6px); } 36% { transform: translateX(5px); } 54% { transform: translateX(-3px); } 72% { transform: translateX(2px); } }   /* a shake that settles, not a buzz */
 @media (prefers-reduced-motion: reduce) { .gm-combo.pop, .gm-shake { animation: none; } .gm-bar > i { transition: none; } }
 
 /* shop, monsters, number merge, word detective */
@@ -134,7 +135,7 @@
 .gm-denom:focus-visible { outline: var(--de-focus) solid var(--de-ring); outline-offset: 2px; }
 .gm-arena { align-items: center; text-align: center; gap: var(--de-s2); }
 .gm-mon { font-size: 88px; line-height: 1.136; }
-.gm-mon.is-hit { animation: gm-shake 0.35s; filter: drop-shadow(0 0 8px var(--de-bad-solid)); }
+.gm-mon.is-hit { animation: gm-hit 420ms var(--de-ease, ease); }
 .gm-hp { width: 100%; }
 .gm-hp > i { background: var(--de-bad-solid); }
 .gm-target { color: var(--de-brand-text); }
@@ -150,9 +151,82 @@
 .gm-letter { min-height: 44px; font: var(--de-label); padding: 0; }
 .gm-letter.is-right { background: var(--de-good-soft); border-color: var(--de-good); }
 .gm-letter.is-wrong { background: var(--de-warn-soft); border-color: var(--de-warn); color: var(--de-ink-muted); }
-@media (prefers-reduced-motion: reduce) { .gm-mon.is-hit { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .gm-mon.is-hit { animation: none; filter: drop-shadow(0 0 8px var(--de-bad-solid)); } }
 
 /* practice by chapter and type (features/student/practice.js) */
 .st-pre { white-space: pre-line; }
 .st-model { display: flex; flex-direction: column; gap: var(--de-s3); }
 .st-h { margin: 0; font: var(--de-heading); color: var(--de-ink); }
+
+/* ---- motion layer (student): answers, results, cards, bars. Only transform and opacity (a few colour fades); everything sits inside no-preference. ---- */
+@keyframes gm-hit { 0%, 100% { transform: translateX(0) scale(1); filter: none; } 18% { transform: translateX(-7px) scale(0.94); filter: drop-shadow(0 0 8px var(--de-bad-solid)) brightness(1.15); } 40% { transform: translateX(5px) scale(0.97); filter: drop-shadow(0 0 6px var(--de-bad-solid)); } 64% { transform: translateX(-3px); } 82% { transform: translateX(1px); } }
+@keyframes st-right { 0% { transform: scale(1); } 40% { transform: scale(1.035); } 100% { transform: scale(1); } }
+@keyframes st-wrong { 0%, 100% { transform: translateX(0); } 18% { transform: translateX(-5px); } 36% { transform: translateX(4px); } 54% { transform: translateX(-3px); } 72% { transform: translateX(2px); } }
+@keyframes st-check { from { transform: scale(0) rotate(-24deg); opacity: 0; } }
+@keyframes st-rise { from { opacity: 0; transform: translateY(12px); } }
+@keyframes st-pop { from { opacity: 0; transform: scale(0.8); } }
+@keyframes st-slide { from { opacity: 0; transform: translateX(24px); } }
+@keyframes st-turn { from { transform: perspective(520px) rotateY(88deg); } }
+@keyframes st-match { 0% { transform: perspective(520px) rotateY(88deg); } 45% { transform: perspective(520px) rotateY(0) scale(1.12); } 100% { transform: scale(1); } }
+@keyframes st-flip { from { opacity: 0.5; transform: perspective(700px) rotateY(-82deg) scale(0.97); } }
+@keyframes st-radio { 0% { transform: scale(0.8); } 55% { transform: scale(1.12); } 100% { transform: scale(1); } }
+@keyframes gm-lost { 0% { transform: scale(1.5); opacity: 1; } 40% { transform: scale(0.8); } 100% { transform: scale(1); opacity: 0.3; } }
+@keyframes gm-ouch { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-4px); } 60% { transform: translateX(3px); } }
+@keyframes gm-low { 40% { transform: scaleY(1.5); } }
+.st-card.is-up:not(.is-gone) { border-color: var(--de-brand-text); background: var(--de-brand-soft); }
+.st-card.st-miss { border-color: var(--de-warn); background: var(--de-warn-soft); }
+
+@media (prefers-reduced-motion: no-preference) {
+  /* choosing an answer: the right one pops once with its tick, a wrong one shakes and settles, the rest step back */
+  .st-opt { transition: transform var(--de-t-press, 120ms) var(--de-ease, ease), background-color 180ms var(--de-ease, ease), border-color 180ms var(--de-ease, ease), opacity 180ms var(--de-ease, ease); }
+  .st-opt[aria-disabled="true"]:active { transform: none; }
+  .st-opt[aria-disabled="true"]:not(.is-right):not(.is-wrong) { opacity: 0.62; }
+  .st-opt.is-right { animation: st-right 420ms var(--de-ease-spring, cubic-bezier(0.34, 1.56, 0.64, 1)); }
+  .st-opt.is-wrong { animation: st-wrong 380ms var(--de-ease, ease); }
+  .st-opt.is-right .de-icon { animation: st-check 360ms var(--de-ease-spring, cubic-bezier(0.34, 1.56, 0.64, 1)) 120ms backwards; }
+  .gm-key, .gm-denom, .gm-tile, .st-card, .st-flash { transition: transform var(--de-t-press, 120ms) var(--de-ease, ease), background-color 180ms var(--de-ease, ease), border-color 180ms var(--de-ease, ease); }
+  .gm-key:active, .gm-denom:active, .gm-tile:active { transform: scale(0.96); }
+  .st-card:not(.is-gone):active, .st-flash:active { transform: scale(0.98); }
+  .gm-tile.is-on { transform: translateY(-2px); }
+  .gm-letter.is-right, .gm-letter.is-wrong { transition: background-color 180ms, border-color 180ms; }
+  .gm-letter.is-right { animation: st-right 380ms var(--de-ease-spring, cubic-bezier(0.34, 1.56, 0.64, 1)); }
+  .gm-letter.is-wrong { animation: st-wrong 340ms var(--de-ease, ease); }
+  .gm-tile.is-win { animation: st-right 420ms var(--de-ease-spring, cubic-bezier(0.34, 1.56, 0.64, 1)); }
+  .gm-bar.is-low { animation: gm-low 360ms var(--de-ease, ease) 1; }   /* one nudge when time runs low, not a loop */
+  .gm-lost { animation: gm-lost 520ms var(--de-ease, ease) both; }
+  .gm-hearts.gm-ouch { display: inline-block; animation: gm-ouch 360ms var(--de-ease, ease); }
+  .gm-dots i { transition: background-color 180ms, border-color 180ms; }
+  .gm-tray .gm-denom { animation: st-pop 220ms var(--de-ease-spring, cubic-bezier(0.34, 1.56, 0.64, 1)) backwards; }
+
+  /* memory cards: a half-turn when a card goes up or back down, a pop for a pair, a shake for a miss */
+  .st-turn { animation: st-turn 200ms var(--de-ease, ease); }
+  .st-match { animation: st-match 460ms var(--de-ease-spring, cubic-bezier(0.34, 1.56, 0.64, 1)); }
+  .st-miss { animation: gm-shake 380ms var(--de-ease, ease); }
+  .st-flash.is-turn { animation: st-flip 300ms var(--de-ease, ease); }
+
+  /* quiz player: the next question slides in from the right, the progress bar glides */
+  .st-player.is-stepping .st-q { animation: st-slide 300ms var(--de-ease, ease) both; }
+  .st-player .gx-bar__fill { transition: width 320ms var(--de-ease, ease); }
+
+  /* result of a quiz or game: mascot pops, then each line rises one after another (total stagger stops at 240 ms) */
+  .st-result > * { animation: st-rise 360ms var(--de-ease, ease) backwards; }
+  .st-result > :nth-child(1) { animation-name: st-pop; animation-timing-function: var(--de-ease-spring, cubic-bezier(0.34, 1.56, 0.64, 1)); animation-duration: 480ms; }
+  .st-result > :nth-child(2) { animation-delay: 80ms; } .st-result > :nth-child(3) { animation-delay: 120ms; } .st-result > :nth-child(4) { animation-delay: 160ms; }
+  .st-result > :nth-child(5) { animation-delay: 200ms; } .st-result > :nth-child(n+6) { animation-delay: 240ms; }
+  .exam-result > * { animation: st-rise 360ms var(--de-ease, ease) backwards; }
+  .exam-result > :nth-child(2) { animation-delay: 60ms; } .exam-result > :nth-child(3) { animation-delay: 120ms; } .exam-result > :nth-child(n+4) { animation-delay: 180ms; }
+
+  /* board and list rows rise one after another, 40 ms apart, never more than 240 ms in all */
+  .page.is-entering .more-card > .de-row:nth-child(2), .page.is-entering .st-board .de-rows > .de-row:nth-child(2) { animation-delay: 40ms; }
+  .page.is-entering .more-card > .de-row:nth-child(3), .page.is-entering .st-board .de-rows > .de-row:nth-child(3) { animation-delay: 80ms; }
+  .page.is-entering .more-card > .de-row:nth-child(4), .page.is-entering .st-board .de-rows > .de-row:nth-child(4) { animation-delay: 120ms; }
+  .page.is-entering .more-card > .de-row:nth-child(5), .page.is-entering .st-board .de-rows > .de-row:nth-child(5) { animation-delay: 160ms; }
+  .page.is-entering .more-card > .de-row:nth-child(6), .page.is-entering .st-board .de-rows > .de-row:nth-child(6) { animation-delay: 200ms; }
+  .page.is-entering .more-card > .de-row:nth-child(n+7), .page.is-entering .st-board .de-rows > .de-row:nth-child(n+7) { animation-delay: 240ms; }
+
+  /* exam radio: the dot springs in */
+  .exam-opt input::before { transition: background-color 120ms var(--de-ease, ease), border-color 120ms var(--de-ease, ease), transform var(--de-t-press, 120ms) var(--de-ease, ease); }
+  .exam-opt input:active::before { transform: scale(0.88); }
+  .exam-opt input:checked::before { animation: st-radio 300ms var(--de-ease-spring, cubic-bezier(0.34, 1.56, 0.64, 1)); }
+
+}

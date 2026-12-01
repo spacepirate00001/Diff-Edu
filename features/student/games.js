@@ -2,7 +2,7 @@
 // This file is loaded only when a student opens "খেলা -> শেখার খেলা".
 import { h } from '../../ui/dom.js';
 import { aicon } from '../../ui/aicons.js';
-import { confetti, fx, stats, MISSION } from './fx.js';
+import { confetti, countUp, fx, stats, MISSION } from './fx.js';
 import { emptyState, loading, stateCard } from '../../ui/states.js';
 import { sel, rpc, rows } from '../../core/api.js';
 import { bn, dhakaDay } from '../../core/bn.js';
@@ -13,6 +13,9 @@ import { ACTION_GAMES } from './games-action.js';
 import { NEW_GAMES } from './games-new.js';
 
 const TILE_ICON = { fpv_drone: 'rocket', quick_fire: 'bolt', math_race: 'calc', shoot_math: 'balloon', memory_pairs: 'cards', letter_scramble: 'type', haat_shop: 'cart', monster_battle: 'swords', number_merge: 'target', word_detective: 'search' };
+
+// the points on the result count up from zero (final number at once with reduced motion)
+const bigPts = pts => { const el = h('p', { class: 'gx-big' }); countUp(el, pts, v => `+${bn(v)} পয়েন্ট`, 700); return el; };
 
 // Each game: run(root, done, rnd, { cls }). done({ correct, total, seconds }) when the round ends. rnd is injectable.
 export const GAMES = { ...MORE_GAMES, ...ACTION_GAMES, ...NEW_GAMES };
@@ -59,7 +62,7 @@ export function gamePage(ctx, game) {
           const pts = GameLogic.points(r.correct, r.total), st = stats.record(rec.id, game, pts), great = r.correct === r.total || r.correct / r.total >= 0.7;
           if (great || st.isBest) { fx.win(); confetti(); } else fx.end();
           root.replaceChildren(h('section', { class: 'de-card st-result' }, window.Diffy ? window.Diffy.make(r.correct === r.total ? 'cheering' : 'happy', 'de-mascot--lg') : null, h('h2', { class: 'st-result__n', id: 'page-title', tabindex: '-1', text: `${bn(r.correct)}/${bn(r.total)} সঠিক!` }),
-            h('p', { class: 'gx-big', text: `+${bn(pts)} পয়েন্ট` }),
+            bigPts(pts),
             st.isBest ? h('span', { class: 'de-chip de-chip--good' }, aicon('medal'), `নতুন সেরা! আগে ছিল ${bn(st.prev)}`) : st.prev ? h('span', { class: 'de-chip de-chip--plain', text: `তোমার সেরা: ${bn(Math.max(st.prev, pts))} পয়েন্ট` }) : null,
             st.missionJust ? h('span', { class: 'de-chip de-chip--good' }, aicon('party'), 'আজকের মিশন শেষ!') : h('span', { class: 'de-row__sub', text: `আজ ${bn(st.today)}টা আলাদা খেলা খেলেছ${st.streak > 1 ? ` · টানা ${bn(st.streak)} দিন` : ''}` }),
             ...(r.extra || []).map(t => h('span', { class: 'de-chip de-chip--good', text: t })),

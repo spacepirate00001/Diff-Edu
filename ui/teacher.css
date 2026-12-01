@@ -139,3 +139,15 @@
 .ev-row .tc-att__name { flex: 1 1 auto; min-width: 0; }
 .ev-row .tc-att__chip { flex: none; white-space: nowrap; padding-inline: var(--de-s2); font-size: .8125rem; }
 .ev-row .ev-call { flex: none; }
+
+/* ---- motion (teacher): the attendance row that was just tapped answers once (features/teacher/attend.js adds .is-changed) ---- */
+@keyframes tc-chip { 0% { transform: scale(0.82); opacity: 0.4; } 55% { transform: scale(1.08); } 100% { transform: scale(1); opacity: 1; } }
+@keyframes tc-away { from { background-color: transparent; border-inline-start-color: transparent; } }
+@keyframes tc-here { from { background-color: var(--de-bad-soft); border-inline-start-color: var(--de-bad-solid); } to { background-color: transparent; border-inline-start-color: transparent; } }
+@media (prefers-reduced-motion: no-preference) {
+  .tc-att.is-changed .tc-att__chip { animation: tc-chip 320ms var(--de-ease-spring, cubic-bezier(0.34, 1.56, 0.64, 1)); }
+  .tc-att.is-away.is-changed { animation: tc-away 260ms var(--de-ease, cubic-bezier(0.2, 0, 0, 1)); }
+  .tc-att:not(.is-away).is-changed { animation: tc-here 260ms var(--de-ease, cubic-bezier(0.2, 0, 0, 1)); }
+  .tc-att__key { transition: transform var(--de-t-press, 120ms) var(--de-ease, cubic-bezier(0.2, 0, 0, 1)); }
+  .tc-att__key:active { transform: scale(0.9); }
+}
