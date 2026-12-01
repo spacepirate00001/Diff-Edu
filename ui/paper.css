@@ -76,5 +76,5 @@ body::after {
 /* ---- pull-to-refresh scene (ui/pullscene.js): a pixel sky slides in under the top bar; the page itself does not bounce ---- */
 .shell { position: relative; }
 .shell-main { overscroll-behavior-y: contain; }
-.pullscene { position: absolute; left: 0; right: 0; height: 104px; z-index: 30; pointer-events: none; visibility: hidden; will-change: transform, clip-path; }
+.pullscene { position: absolute; left: 0; right: 0; height: 116px; z-index: 30; pointer-events: none; visibility: hidden; will-change: transform, clip-path; }
 .pullscene canvas { display: block; }
