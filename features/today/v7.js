@@ -127,6 +127,8 @@
         renderNoChildren();
         return;
       }
+      // the saved copy on screen was already right: draw nothing again (no flicker, nothing moves)
+      if (ui.data && !ui.notice && JSON.stringify(ui.data) === JSON.stringify(answer.data)) return;
       ui.data = answer.data;
       ui.notice = null;
       writeCache(answer.data);

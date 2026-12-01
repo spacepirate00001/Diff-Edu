@@ -4,7 +4,7 @@ import { h } from '../../ui/dom.js';
 import { icon } from '../../ui/icons.js';
 import { bn, dhakaDate, clockText, shortDate, dhakaDay } from '../../core/bn.js';
 import { kids } from '../../core/children.js';
-import { cache } from '../../core/cache.js';
+import { cache, MAX_AGE } from '../../core/cache.js';
 import { rpc } from '../../core/api.js';
 import { session } from '../../core/session.js';
 import { sky } from '../../core/sky.js';
@@ -14,7 +14,7 @@ import { tabById } from '../../roles/tabs.js';
 import { stateCard } from '../../ui/states.js';
 import { OFFICE_PHONE } from '../../core/config.js';
 import { flags } from '../../core/flags.js';
-import { loadExtras } from './extras.js';
+import { loadExtras, savedExtras } from './extras.js';
 
 export const CLASS_BN = ['', 'প্রথম', 'দ্বিতীয়', 'তৃতীয়', 'চতুর্থ', 'পঞ্চম', 'ষষ্ঠ', 'সপ্তম', 'অষ্টম', 'নবম', 'দশম'];
 export const classLabel = n => (CLASS_BN[n] ? CLASS_BN[n] + ' শ্রেণি' : '');
@@ -86,14 +86,23 @@ export function guardianToday(ctx) {
   window.DeToday = {
     // -> { kind: 'ok', data } | { kind: 'offline' | 'error' }
     async load() {
-      const r = await kids.load({ maxAge: 15000 });
+      // the saved children (if any) let the four reads per child start at once, not after today_guardian has answered
+      const before = kids.list().slice();
+      const kp = kids.load({ maxAge: 15000 });
+      const ep = before.length ? loadExtras(before).catch(() => null) : null;
+      const r = await kp;
       if (r.kind !== 'ok' && !kids.list().length) return { kind: r.kind === 'offline' ? 'offline' : 'error' };
-      extras = r.stale ? extras : await loadExtras(kids.list()).catch(() => extras);
+      if (!r.stale) {
+        const got = (await ep) || {};
+        const need = kids.list().filter(k => !(k.id in got && before.some(b => b.id === k.id && b.class_level === k.class_level)));   // a new child, or a changed class
+        extras = { ...got, ...(need.length ? await loadExtras(need).catch(() => ({})) : {}) };
+        for (const id of Object.keys(extras)) if (!kids.list().some(k => k.id === id)) delete extras[id];
+      }
       const d = adapt(kids.today(), { me: ctx.me, unread: ctx.unread(), extras });
       if (r.stale) { d.stale = true; return { kind: r.kind === 'offline' ? 'offline' : 'error', data: d }; }
       return { kind: 'ok', data: d };
     },
-    cached() { return kids.today() || kids.list().length ? adapt(kids.today(), { me: ctx.me, unread: ctx.unread(), extras }) : null; },
+    cached() { return kids.today() || kids.list().length ? adapt(kids.today(), { me: ctx.me, unread: ctx.unread(), extras: Object.keys(extras).length ? extras : (extras = savedExtras(kids.list())) }) : null; },
     store() { /* the copy is kept by core/children.js */ },
     childId: () => kids.current()?.id || null,
     openSwitcher: ctx.openSwitcher,
@@ -127,15 +136,21 @@ export function staffToday(ctx) {
   if (ctx.me.role === 'admin') adminCounts(todo);
   return { node: root, chrome: 'bar', destroy: off };
 }
+// The counts: a copy saved today shows at once, the fresh answer replaces it only if it differs (the numbers are drawn in one card, so nothing else moves).
 async function adminCounts(box) {
   const uid = session.uid();
+  const row = (n, text) => h('li', { class: 'todo-row' }, h('span', { class: 'de-chip ' + (n ? 'de-chip--warn' : 'de-chip--plain'), text: bn(n) }), h('span', { text }));
+  const card = d => h('section', { class: 'v6-card' }, h('span', { class: 'de-row__title', text: 'আজকের করণীয়' }), h('ul', { class: 'todo' },
+    row(d.needs_review || 0, 'অনুমোদনের অপেক্ষায়'), row(d.early_leave_open || 0, 'আগে ছুটির খবর খোলা'), row(d.fee_call || 0, 'ফি তাগাদা তালিকা'),
+    row(d.chat_reports_open || 0, 'চ্যাট রিপোর্ট'), row(d.report_drafts || 0, 'রিপোর্ট কার্ড খসড়া')));
+  const hit = cache.get(uid, 'today_admin', { maxAge: MAX_AGE, fresh: true, sameDay: true });
+  let shown = null, node = null;
+  const put = d => { const n = card(d); if (node) node.replaceWith(n); else box.append(n); node = n; shown = JSON.stringify(d); };
+  if (hit?.v) put(hit.v);
   const res = await rpc('today_admin');
   let d = res.kind === 'ok' ? res.data : null;
-  if (d) cache.set(uid, 'today_admin', d); else d = cache.get(uid, 'today_admin')?.v;
-  if (!d) return;
-  const row = (n, text) => h('li', { class: 'todo-row' }, h('span', { class: 'de-chip ' + (n ? 'de-chip--warn' : 'de-chip--plain'), text: bn(n) }), h('span', { text }));
-  box.append(h('section', { class: 'v6-card' }, h('span', { class: 'de-row__title', text: 'আজকের করণীয়' }), h('ul', { class: 'todo' },
-    row(d.needs_review || 0, 'অনুমোদনের অপেক্ষায়'), row(d.early_leave_open || 0, 'আগে ছুটির খবর খোলা'), row(d.fee_call || 0, 'ফি তাগাদা তালিকা'),
-    row(d.chat_reports_open || 0, 'চ্যাট রিপোর্ট'), row(d.report_drafts || 0, 'রিপোর্ট কার্ড খসড়া'))));
+  if (d) cache.set(uid, 'today_admin', d, ['fee_call', 'attendance', 'report_cards']); else d = cache.get(uid, 'today_admin')?.v;
+  if (!d || JSON.stringify(d) === shown) return;
+  put(d);
 }
 export { stateCard, tabById };

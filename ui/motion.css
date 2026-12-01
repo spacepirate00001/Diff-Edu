@@ -175,6 +175,18 @@ img:not([width]):not([height]):not([class]) { height: auto; }
   :root.v6-ready .splash { transition: opacity var(--de-dur-exit-base) var(--de-ease-accelerate); }
 }
 
+/* ---- A saved copy is on screen and the server is being asked again (ui/datapage.js): a hairline sweeps along the top of the page, nothing moves.
+   It appears only if the answer takes longer than 0.7 s. Taking no space (absolute), so the page below never jumps. ---- */
+.datapage, .child-page { position: relative; }
+@media (prefers-reduced-motion: no-preference) {
+  .datapage.is-revalidating::before {
+    content: ''; position: absolute; left: 0; right: 0; top: 0; height: 2px; z-index: 1; pointer-events: none; border-radius: 2px;
+    background: linear-gradient(90deg, transparent, var(--de-brand), transparent) -40% 0 / 40% 100% no-repeat; opacity: .5;
+    animation: de-revalidate 1.2s var(--de-ease-standard) infinite;
+  }
+  @keyframes de-revalidate { to { background-position: 140% 0; } }
+}
+
 /* ---- Reduced motion, the safety net. Nearly everything above already sits inside no-preference; this catches whatever else
    was written without that guard (loops, springs, fades): it finishes at once and never repeats. Colours still change, only instantly. ---- */
 @media (prefers-reduced-motion: reduce) {

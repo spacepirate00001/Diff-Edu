@@ -1,7 +1,7 @@
 // A guardian's children and which one is chosen (spec P8). The choice is the student's id (not a position), the same on every tab.
 // Source: rpc today_guardian (children[]), or the old path guardian_students -> students if that function is not on the server.
 import { rpc, sel, rows } from './api.js';
-import { cache } from './cache.js';
+import { cache, MAX_AGE } from './cache.js';
 import { session } from './session.js';
 import { store } from './store.js';
 
@@ -18,6 +18,15 @@ export const kids = {
   reset() { list = []; today = null; staleAt = null; chosen = null; },
   // A student's own record is the one "child" of the account, so the study pages built for a guardian's child show the student's own data (core/student-self.js).
   setSelf(rec) { list = rec ? [{ id: rec.id, name: rec.name, class_level: rec.class_level, shift: rec.shift || null }] : []; chosen = list[0]?.id ?? null; at = Date.now(); subs.forEach(f => f(chosen)); },
+  // The children and today's numbers from the last visit (3 days at most, never older than this phone's own last write), at once and without the net.
+  // The fresh answer (load) follows straight away. -> true when a saved copy was used
+  hydrate() {
+    const uid = session.uid(), old = cache.get(uid, 'today', { maxAge: MAX_AGE, fresh: true, sameDay: true });
+    if (!old || !Array.isArray(old.v?.children) || list.length) return false;
+    today = old.v; list = today.children.map(c => ({ id: c.student_id, name: c.name, class_level: c.class_level, shift: c.shift || null }));
+    chosen = store.get(key()); if (!list.some(k => k.id === chosen)) chosen = list[0]?.id ?? null;
+    return true;
+  },
   // -> { kind: 'ok'|'offline'|'error'|..., stale }
   async load({ maxAge = 0 } = {}) {
     if (maxAge && !staleAt && list.length && Date.now() - at < maxAge) return { kind: 'ok', stale: false };   // just loaded: reuse
@@ -25,7 +34,7 @@ export const kids = {
     chosen = store.get(key());
     let res = await rpc('today_guardian');
     if (res.kind === 'ok' && res.data && Array.isArray(res.data.children)) {
-      today = res.data; staleAt = null; cache.set(uid, 'today', today);
+      today = res.data; staleAt = null; cache.set(uid, 'today', today, ['attendance', 'fees', 'notices', 'students']);
       list = today.children.map(c => ({ id: c.student_id, name: c.name, class_level: c.class_level, shift: c.shift || null }));
       return finish('ok');
     }
