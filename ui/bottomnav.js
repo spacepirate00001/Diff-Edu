@@ -22,9 +22,16 @@ export function bottomNav(role, current, onGo, badges = {}) {
   const nav = h('nav', { class: 'de-bottomnav', 'aria-label': 'প্রধান মেনু' }, ...items, knob);
   nav.style.setProperty('--n', String(tabs.length));
   if (idx < 0) nav.setAttribute('data-none', '');
-  const from = last == null || idx < 0 ? idx : last;
+  let from = last == null || idx < 0 ? idx : last;
+  // The bar is rebuilt on every change. If the old bar's button is still gliding (a quick second tap, or the badge repaint), carry on
+  // from where it is right now instead of jumping to where it was heading.
+  const old = document.querySelector('.de-bottomnav');
+  if (old && idx >= 0 && !old.hasAttribute('data-none') && old.style.getPropertyValue('--n') === String(tabs.length)) {
+    const p = parseFloat(getComputedStyle(old).getPropertyValue('--p'));
+    if (Number.isFinite(p) && p > 0) from = Math.min(Math.max(p * tabs.length - 0.5, 0), tabs.length - 1);
+  }
   nav.style.setProperty('--i', String(Math.max(from, 0)));
-  if (idx >= 0 && from !== idx) {   // start where the button was, then glide (two frames so the browser sees the start)
+  if (idx >= 0 && Math.abs(from - idx) > 0.01) {   // start where the button was, then glide (two frames so the browser sees the start)
     requestAnimationFrame(() => requestAnimationFrame(() => { nav.classList.add('is-moving'); nav.style.setProperty('--i', String(idx)); }));
   }
   last = idx < 0 ? null : idx;
