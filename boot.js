@@ -179,7 +179,7 @@ async function navigate(loc) {
     (document.getElementById('page-title') || root).focus?.({ preventScroll: true });
     sky.apply();
   } else {
-    if (view !== 'shell' || !shell) { teardown(); shell = createShell(root, ctx, { fakeUpdate: fake && params.get('update') === '1' }); view = 'shell'; }
+    if (view !== 'shell' || !shell) { teardown(); shell = createShell(root, ctx, { fakeUpdate: fake && params.get('update') === '1' }); view = 'shell'; import('./ui/pullscene.js').then(m => m.attachPull(shell?.main, () => navigate(router.here()))).catch(() => {}); }
     shell.show(b.result, { title: b.title, tab: b.tab, back: b.back });
     page = b.result;
     if (!sizeAsked && !prefs.get().sizeAsked && !gate) { sizeAsked = true; (await import('./features/more/display.js')).openSizeSheet(); }
