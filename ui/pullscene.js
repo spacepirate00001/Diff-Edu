@@ -27,6 +27,11 @@ const CLOUD_SMALL = ['..XXXX...', '.XXXXXXX.', 'XXXXXXXXX'];
 const SPARK = ['.X.', 'XXX', '.X.'];
 
 const cssVar = (name, fallback) => (getComputedStyle(document.documentElement).getPropertyValue(name) || '').trim() || fallback;
+// Colours and the font are read once when a pull starts (not 7 style reads on every frame), so drawing stays smooth on cheap phones.
+const readTheme = () => ({
+  body: cssVar('--de-brand', '#66386F'), gold: cssVar('--de-accent', '#D4B95A'), cloud: cssVar('--de-brand-text', '#66386F'),
+  sky: cssVar('--de-brand-soft', '#F3E9F5'), font: getComputedStyle(document.body).fontFamily || 'sans-serif',
+});
 
 function pixels(g, rows, x0, y0, u, fill, colorOf) {
   const d = u * fill, gap = (u - d) / 2;
@@ -66,11 +71,15 @@ export function attachPull(main, onRefresh) {
   let x = 0, v = 0;                   // how much of the scene is out (0..1, springy) and its speed
   let raf = 0, last = 0, line = '', pullLine = '';
   let releaseAt = 0;
+  let theme = readTheme(), W = 0, R = 1;
+  const measure = () => { W = Math.max(main.clientWidth, 200); R = Math.min(devicePixelRatio || 1, 2); };
+  const onResize = () => { measure(); size(); };
+  window.addEventListener('resize', onResize);
 
   const setMode = (m, now) => { mode = m; modeAt = now; if (m === 'load') line = pick(LINES.load); if (m === 'done') line = pick(LINES.done); };
-  function place() { scene.style.top = main.offsetTop + 'px'; }
+  function place() { scene.style.top = main.offsetTop + 'px'; measure(); theme = readTheme(); }
   function size() {
-    const w = Math.max(main.clientWidth, 200), r = Math.min(devicePixelRatio || 1, 2);
+    const w = W || (measure(), W), r = R;
     if (cv.width !== Math.round(w * r)) { cv.width = Math.round(w * r); cv.height = Math.round(H * r); cv.style.width = w + 'px'; cv.style.height = H + 'px'; }
     return { w, r };
   }
@@ -80,11 +89,10 @@ export function attachPull(main, onRefresh) {
     const motion = !calm();
     const tm = now - modeAt;                       // ms in this mode
     const p = Math.min(pull / THRESH, 1.35);       // how far pulled
-    const body = cssVar('--de-brand', '#66386F'), gold = cssVar('--de-accent', '#D4B95A');
-    const cloud = cssVar('--de-brand-text', '#66386F');
+    const { body, gold, cloud } = theme;
     g.setTransform(r, 0, 0, r, 0, 0);
     g.clearRect(0, 0, w, H);
-    g.fillStyle = cssVar('--de-brand-soft', '#F3E9F5');
+    g.fillStyle = theme.sky;
     g.fillRect(0, 0, w, H);
     // stars: tiny dots that twinkle
     g.fillStyle = gold;
@@ -159,7 +167,7 @@ export function attachPull(main, onRefresh) {
     }
     // the little line, in Bangla
     const txt = mode === 'load' ? line : mode === 'done' ? line : (p >= 1 ? LINES.ready[0] : pullLine);
-    g.font = `600 13px ${getComputedStyle(document.body).fontFamily || 'sans-serif'}`;
+    g.font = `600 13px ${theme.font}`;
     g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = cloud; g.globalAlpha = 0.85;
     g.fillText(txt, w / 2, 14);
     g.globalAlpha = 1;
@@ -172,17 +180,25 @@ export function attachPull(main, onRefresh) {
     if (mode === 'done' && now - modeAt > 950) { setMode('idle', now); }
     if (mode === 'idle' && !pulling) pull = Math.max(0, pull - (pull * 6 * dt + 40 * dt));   // eases back after you let go
     const target = mode === 'load' || mode === 'done' ? 1 : Math.min(pull / THRESH, 1);
-    if (pulling) { x = target; v = 0; }
-    else { const k = 170, c = 17; v += (-k * (x - target) - c * v) * dt; x += v * dt; }    // a little spring: settles with a soft bounce
+    if (calm()) { x = target; v = 0; }
+    else if (pulling) { x += (target - x) * (1 - Math.exp(-dt * 30)); v = 0; }   // glued to the finger, but a jump of the target is eased out
+    else {   // let go: a soft spring (damping about 0.65), settles with one small bounce, never longer than a blink too long
+      const k = 170, c = 17, steps = Math.max(1, Math.ceil(dt / 0.008)), sd = dt / steps;
+      for (let i = 0; i < steps; i++) { v += (-k * (x - target) - c * v) * sd; x += v * sd; }
+      if (Math.abs(x - target) < 0.002 && Math.abs(v) < 0.02) { x = target; v = 0; }
+    }
     const shown = Math.max(0, Math.min(x, 1));
     scene.style.clipPath = `inset(${H * (1 - shown)}px 0 0 0 round 0 0 24px 24px)`;   // never paints over the top bar
     scene.style.transform = `translateY(${-H * (1 - shown)}px)`;
     const on = shown > 0.01 || mode !== 'idle';
     scene.style.visibility = on ? 'visible' : 'hidden';
-    if (on) { draw(now); raf = requestAnimationFrame(frame); }
+    scene.style.willChange = on ? 'transform, clip-path' : 'auto';   // a layer only while the scene is out
+    if (on) { draw(now); if (!document.hidden) raf = requestAnimationFrame(frame); }
     else { last = 0; x = 0; v = 0; }
   }
   const kick = () => { if (!raf) raf = requestAnimationFrame(frame); };
+  const onVis = () => { if (!document.hidden) { last = 0; kick(); } };   // the loop sleeps in a hidden tab and wakes with it
+  document.addEventListener('visibilitychange', onVis);
 
   function start(e) {
     tracking = false; pulling = false;
@@ -226,6 +242,7 @@ export function attachPull(main, onRefresh) {
     main.removeEventListener('touchstart', start); main.removeEventListener('touchmove', move);
     main.removeEventListener('touchend', end); main.removeEventListener('touchcancel', end);
     if (raf) cancelAnimationFrame(raf);
+    window.removeEventListener('resize', onResize); document.removeEventListener('visibilitychange', onVis);
     scene.remove(); main.__pull = false;
   };
 }

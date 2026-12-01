@@ -735,11 +735,16 @@ button.de-chip:focus-visible {
   position: fixed;
   inset: 0;
   z-index: 10;
-  display: none;
+  display: block;
   background: var(--de-scrim);
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
 }
 .de-sheet-scrim.is-open {
-  display: block;
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
 }
 .de-sheet {
   position: fixed;
@@ -767,9 +772,20 @@ button.de-chip:focus-visible {
   transform: translateY(0);
   visibility: visible;
 }
+/* Sheet in: rises the full distance, slow and decelerating. Sheet out: quicker (70%) and accelerating. Scrim fades with it.
+   visibility waits for the move, so the sheet stays visible while it leaves. Transform and opacity only. */
 @media (prefers-reduced-motion: no-preference) {
   .de-sheet {
-    transition: transform var(--de-t-sheet) var(--de-ease), visibility var(--de-t-sheet) var(--de-ease);
+    transition: transform var(--de-dur-exit-slow) var(--de-ease-accelerate), visibility 0s linear var(--de-dur-exit-slow);
+  }
+  .de-sheet.is-open {
+    transition: transform var(--de-dur-slow) var(--de-ease-decelerate), visibility 0s;
+  }
+  .de-sheet-scrim {
+    transition: opacity var(--de-dur-exit-slow) var(--de-ease-accelerate), visibility 0s linear var(--de-dur-exit-slow);
+  }
+  .de-sheet-scrim.is-open {
+    transition: opacity var(--de-dur-slow) var(--de-ease-standard), visibility 0s;
   }
 }
 .de-sheet__handle {
@@ -954,6 +970,13 @@ button.de-chip:focus-visible {
 .de-dialog.is-open {
   display: flex;
 }
+/* Dialog in: scales 0.92 to 1 while fading (the centring translate stays in every keyframe). Out: quicker, a little smaller, fades. */
+@keyframes de-dialog-in { from { opacity: 0; transform: translate(-50%, -50%) scale(0.92); } }
+@keyframes de-dialog-out { to { opacity: 0; transform: translate(-50%, -50%) scale(0.96); } }
+@media (prefers-reduced-motion: no-preference) {
+  .de-dialog.is-open { animation: de-dialog-in var(--de-dur-slow) var(--de-ease-decelerate) both; }
+  .de-dialog.is-open.is-leaving { animation: de-dialog-out var(--de-dur-exit-slow) var(--de-ease-accelerate) both; }
+}
 .de-dialog__title {
   font: var(--de-heading);
   color: var(--de-ink);
@@ -1120,11 +1143,11 @@ button.de-chip:focus-visible {
 
 /* 24. Entrance: add .de-enter and --i (0,1,2...) to a card. Off when motion is reduced. */
 @keyframes de-enter {
-  from { opacity: 0; transform: translateY(16px) scale(0.94); }
+  from { opacity: 0; transform: translateY(var(--de-rise)); }
 }
 @media (prefers-reduced-motion: no-preference) {
   .de-enter {
-    animation: de-enter var(--de-t-pop) var(--de-ease-spring) both;   /* springy: overshoots a little */
+    animation: de-enter var(--de-dur-base) var(--de-ease-decelerate) both;   /* rises 12px and fades; played once */
     animation-delay: calc(var(--i, 0) * var(--de-stagger));
   }
 }

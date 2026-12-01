@@ -83,16 +83,32 @@
   --de-shadow-hero: 0 2px 4px rgba(27, 23, 30, 0.12), 0 8px 16px rgba(59, 31, 66, 0.2), 0 20px 36px rgba(59, 31, 66, 0.18);
   --de-press: rgba(102, 56, 111, 0.1);           /* pressed tint on raised/surface */
 
-  /* ---- motion ---- */
-  --de-t-press: 120ms;   /* press feedback */
-  --de-t-move: 200ms;    /* screen change, expanding */
-  --de-t-sheet: 320ms;   /* sheet in/out */
+  /* ---- motion (one language with the Android app, see MOTION-SYSTEM) ----
+     Leaving is quicker than arriving: exits use about 70% of the enter time. Only transform and opacity are animated. */
+  --de-dur-instant: 90ms;     /* colour or opacity tick, ripple start */
+  --de-dur-press: 120ms;      /* press down and up */
+  --de-dur-fast: 180ms;       /* small reveals, tooltips, chip select, toggles */
+  --de-dur-base: 260ms;       /* screen fade or slide, cards, list rows */
+  --de-dur-slow: 380ms;       /* sheets, dialogs, big hero moves */
+  --de-dur-celebrate: 700ms;  /* success and confetti only (600 to 900) */
+  --de-dur-exit-fast: 126ms;  /* 70% of fast */
+  --de-dur-exit-base: 182ms;  /* 70% of base */
+  --de-dur-exit-slow: 266ms;  /* 70% of slow */
+  --de-ease-standard: cubic-bezier(0.2, 0, 0, 1);         /* most moves */
+  --de-ease-decelerate: cubic-bezier(0.05, 0.7, 0.1, 1);  /* things entering */
+  --de-ease-accelerate: cubic-bezier(0.3, 0, 0.8, 0.15);  /* things leaving */
+  --de-ease-spring-pop: cubic-bezier(0.34, 1.56, 0.64, 1);/* tiny overshoot: pop, release, hop */
+  --de-shift: 24px;           /* screen change slide distance */
+  --de-rise: 12px;            /* card and list entrance distance */
+  --de-t-press: var(--de-dur-press);   /* (older names keep working) press feedback */
+  --de-t-move: var(--de-dur-base);     /* screen change, expanding */
+  --de-t-sheet: var(--de-dur-slow);    /* sheet in/out */
   --de-t-spin: 800ms;    /* one turn of a loading spinner */
-  --de-t-enter: 360ms;   /* card entrance */
-  --de-stagger: 70ms;    /* delay between cards */
+  --de-t-enter: var(--de-dur-base);    /* card entrance */
+  --de-stagger: 40ms;    /* delay between cards (capped at 240ms in total) */
   --de-t-pulse: 1200ms;  /* one skeleton pulse */
-  --de-ease: cubic-bezier(0.2, 0, 0, 1);
-  --de-ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);   /* overshoots a little: pop, squish, hop */
+  --de-ease: var(--de-ease-standard);
+  --de-ease-spring: var(--de-ease-spring-pop);   /* overshoots a little: pop, squish, hop */
   --de-t-pop: 480ms;     /* card pops in */
   --de-t-hop: 450ms;     /* mascot hop when tapped */
   --de-t-bob: 3200ms;    /* mascot bob, one cycle */

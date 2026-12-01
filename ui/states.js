@@ -11,6 +11,12 @@ export function loading(n = 3) {
   box.append(slow);
   const t = setTimeout(() => { slow.hidden = false; }, 10000);
   box.addEventListener('de-gone', () => clearTimeout(t));
+  // the shimmer stops while the skeleton is off screen (a loop that nobody sees is wasted battery)
+  if (typeof IntersectionObserver === 'function') {
+    const io = new IntersectionObserver(es => box.classList.toggle('is-offscreen', !es[es.length - 1].isIntersecting));
+    io.observe(box);
+    box.addEventListener('de-gone', () => io.disconnect());
+  }
   return box;
 }
 // kind: 'empty' | 'offline' | 'error' | 'forbidden' | 'unavailable'

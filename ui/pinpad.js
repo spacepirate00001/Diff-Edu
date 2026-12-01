@@ -19,7 +19,11 @@ export function createPinPad({ label = 'পিন', min = 4, max = 6, autocomple
   const pad = h('div', { class: 'de-pinpad' }, ...keys, del, keyBtn(bn(0), `সংখ্যা ${bn(0)}`, '', () => push('0')), go);
 
   function paint() {
-    dots.replaceChildren(...Array.from({ length: Math.max(min, pin.length) }, (_, i) => h('i', { class: 'de-pindots__dot' + (i < pin.length ? ' is-on' : '') })));
+    // the dot elements stay, only their class changes, so a filling dot can pop (ui/motion.css) and an emptying one can settle
+    const n = Math.max(min, pin.length);
+    while (dots.children.length < n) dots.append(h('i', { class: 'de-pindots__dot' }));
+    while (dots.children.length > n) dots.lastElementChild.remove();
+    [...dots.children].forEach((d, i) => d.classList.toggle('is-on', i < pin.length));
     peek.textContent = shown ? bn(pin) : '';
     peek.hidden = !shown;
     eye.replaceChildren(icon(shown ? 'eyeoff' : 'eye'), shown ? 'লুকান' : 'দেখুন');

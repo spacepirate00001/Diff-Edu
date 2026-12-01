@@ -1,38 +1,125 @@
-/* Motion layer: short, light moves that only use opacity and transform (cheap on cheap phones).
-   Everything is inside prefers-reduced-motion: no-preference, so people who switch motion off see none. */
+/* Motion layer (one language with the Android app, tokens in ui/tokens.css: --de-dur-*, --de-ease-*).
+   Only opacity and transform move, so cheap phones stay at 60fps. Everything that moves sits inside
+   prefers-reduced-motion: no-preference, and a safety net at the very end stops anything that was missed. */
 @media (prefers-reduced-motion: no-preference) {
-  /* A new page slides up a little and fades in; its first children follow one after another.
-     shell.show() adds .is-entering for 600ms only, so a refresh of the same page never plays it again. */
-  .page.is-entering { animation: mo-page 240ms var(--de-ease) both; }
-  .page.is-entering > * { animation: mo-rise 320ms var(--de-ease) both; }
-  .page.is-entering > :nth-child(2) { animation-delay: 40ms; }
-  .page.is-entering > :nth-child(3) { animation-delay: 80ms; }
-  .page.is-entering > :nth-child(4) { animation-delay: 120ms; }
-  .page.is-entering > :nth-child(5) { animation-delay: 160ms; }
-  .page.is-entering > :nth-child(n+6) { animation-delay: 200ms; }
+  /* ---- Screen change (roles/shell.js sets .nav-fwd / .nav-back / .nav-fade on the new page, and keeps the old one for a moment) ----
+     forward: the new page slides 24px in from the right and fades in, the old one fades a little. back: the same the other way.
+     another tab: cross-fade only, no slide. The same page again (refresh) swaps with no motion at all. */
+  .page.is-entering { animation: mo-page var(--de-dur-base) var(--de-ease-decelerate) both; }
+  .page.is-entering.nav-fwd { animation-name: mo-fwd; }
+  .page.is-entering.nav-back { animation-name: mo-back; }
   @keyframes mo-page { from { opacity: 0; } }
-  @keyframes mo-rise { from { opacity: 0; transform: translateY(12px); } }
+  @keyframes mo-fwd { from { opacity: 0; transform: translateX(var(--de-shift)); } }
+  @keyframes mo-back { from { opacity: 0; transform: translateX(calc(-1 * var(--de-shift))); } }
+  .page.is-leaving { position: absolute; top: 0; left: 0; right: 0; overflow: hidden; pointer-events: none; }
+  .page.is-leaving.nav-fade-out, .page.is-leaving.nav-fwd-out, .page.is-leaving.nav-back-out { animation: mo-out-fade var(--de-dur-exit-base) var(--de-ease-accelerate) both; }
+  .page.is-leaving.nav-fwd-out { animation-name: mo-out-fwd; }
+  .page.is-leaving.nav-back-out { animation-name: mo-out-back; }
+  @keyframes mo-out-fade { from { opacity: var(--leave-o, 1); transform: var(--leave-x, none); } to { opacity: 0; transform: var(--leave-x, none); } }
+  @keyframes mo-out-fwd { from { opacity: var(--leave-o, 1); transform: var(--leave-x, none); } to { opacity: 0; transform: translateX(-8px); } }
+  @keyframes mo-out-back { from { opacity: var(--leave-o, 1); transform: var(--leave-x, none); } to { opacity: 0; transform: translateX(var(--de-shift)); } }
 
-  /* Sheets and dialogs: the scrim fades, a dialog pops in. */
-  .de-sheet-scrim { transition: opacity 200ms var(--de-ease); }
-  .de-dialog { animation: mo-pop 220ms var(--de-ease-spring) both; }
-  @keyframes mo-pop { from { opacity: 0; transform: scale(0.92); } }
+  /* ---- List and card entrance: rise 12px and fade, 40ms apart, 240ms in total at most, once (is-entering goes after the move).
+     Only on a first screen or a tab change (nav-fade): a sliding page already moves as one piece. ---- */
+  .page.is-entering.nav-fade > * { animation: mo-rise var(--de-dur-base) var(--de-ease-decelerate) both; }
+  .page.is-entering.nav-fade > :nth-child(2) { animation-delay: calc(1 * var(--de-stagger)); }
+  .page.is-entering.nav-fade > :nth-child(3) { animation-delay: calc(2 * var(--de-stagger)); }
+  .page.is-entering.nav-fade > :nth-child(4) { animation-delay: calc(3 * var(--de-stagger)); }
+  .page.is-entering.nav-fade > :nth-child(5) { animation-delay: calc(4 * var(--de-stagger)); }
+  .page.is-entering.nav-fade > :nth-child(6) { animation-delay: calc(5 * var(--de-stagger)); }
+  .page.is-entering.nav-fade > :nth-child(n+7) { animation-delay: calc(6 * var(--de-stagger)); }
+  .page.is-entering.nav-fade .st-tile { animation: mo-tile var(--de-dur-base) var(--de-ease-decelerate) both; }
+  .page.is-entering.nav-fade .st-tile:nth-child(2n) { animation-delay: calc(1 * var(--de-stagger)); } .page.is-entering.nav-fade .st-tile:nth-child(3n) { animation-delay: calc(2 * var(--de-stagger)); } .page.is-entering.nav-fade .st-tile:nth-child(4n) { animation-delay: calc(3 * var(--de-stagger)); }
+  @keyframes mo-rise { from { opacity: 0; transform: translateY(var(--de-rise)); } }
 
-  /* Everything tappable answers the finger at once, and lets go smoothly. */
-  .de-btn, .de-row, .de-chip, .de-bottomnav__item, .de-notice, .de-pinpad__key { transition: transform var(--de-t-press) var(--de-ease), background-color var(--de-t-press) var(--de-ease), opacity var(--de-t-press) var(--de-ease); }
-  a.de-row:active, button.de-row:active, .de-chip:active { transform: scale(0.98); }
+  /* ---- Toast and save strip: rise in, swap in place, slide down and fade out (the exit is 70% of the enter). ---- */
+  .de-toast--fixed { animation: mo-toast var(--de-dur-base) var(--de-ease-decelerate) both; }
+  .de-toast--fixed.is-swap { animation: mo-swap var(--de-dur-fast) var(--de-ease-decelerate) both; }
+  .de-toast--fixed.is-leaving { animation: mo-toast-out var(--de-dur-exit-base) var(--de-ease-accelerate) both; }
+  @keyframes mo-toast { from { opacity: 0; transform: translateY(var(--de-rise)); } }
+  @keyframes mo-swap { from { opacity: 0; transform: translateY(4px); } }
+  @keyframes mo-toast-out { to { opacity: 0; transform: translateY(8px); } }
+  .de-savebar { animation: mo-save var(--de-dur-base) var(--de-ease-spring-pop) both; }
+  .de-savebar.is-swap { animation: mo-swap var(--de-dur-fast) var(--de-ease-decelerate) both; }
+  .de-savebar.is-leaving { animation: mo-save-out var(--de-dur-exit-base) var(--de-ease-accelerate) both; }
+  @keyframes mo-save { from { opacity: 0; transform: translateY(var(--de-rise)) scale(0.96); } }
+  @keyframes mo-save-out { to { opacity: 0; transform: translateY(8px); } }
 
-  /* The current tab icon hops once when its tab opens. */
-  .de-bottomnav__item.is-on .de-icon { animation: mo-tab 320ms var(--de-ease-spring); }
+  /* ---- Press, toggles, inputs, PIN dots. Rules that set a transition are said twice: once plain, once behind :root.v6-ready,
+     because ui/today.css gives every element a 2.5s colour-only transition once the sky is ready, which would otherwise swallow them. ----
+     Press answers on touch-down in one frame (instant, standard ease) and lets go with a soft spring.
+     Small buttons and chips 0.95, buttons 0.96, rows and big cards 0.98. */
+  .de-btn, .de-row, .de-chip, .de-bottomnav__item, .de-notice, .de-pinpad__key, .de-appbar__back, .de-appbar__action, .de-stepper__key,
+  .de-savebar__action, .de-toast__action, .st-tile, .st-opt, .st-card, .tc-att__main, .de-card, .de-today {
+    transition: transform var(--de-dur-fast) var(--de-ease-spring-pop), background-color var(--de-dur-instant) var(--de-ease-standard), color var(--de-dur-fast) var(--de-ease-standard), opacity var(--de-dur-instant) var(--de-ease-standard), border-color var(--de-dur-fast) var(--de-ease-standard); }
+  :root.v6-ready .de-btn,
+  :root.v6-ready .de-row,
+  :root.v6-ready .de-chip,
+  :root.v6-ready .de-bottomnav__item,
+  :root.v6-ready .de-notice,
+  :root.v6-ready .de-pinpad__key,
+  :root.v6-ready .de-appbar__back,
+  :root.v6-ready .de-appbar__action,
+  :root.v6-ready .de-stepper__key,
+  :root.v6-ready .de-savebar__action,
+  :root.v6-ready .de-toast__action,
+  :root.v6-ready .st-tile,
+  :root.v6-ready .st-opt,
+  :root.v6-ready .st-card,
+  :root.v6-ready .tc-att__main,
+  :root.v6-ready .de-card,
+  :root.v6-ready .de-today {
+    transition: transform var(--de-dur-fast) var(--de-ease-spring-pop), background-color var(--de-dur-instant) var(--de-ease-standard), color var(--de-dur-fast) var(--de-ease-standard), opacity var(--de-dur-instant) var(--de-ease-standard), border-color var(--de-dur-fast) var(--de-ease-standard); }
+  .de-btn:active, .de-row:active, .de-chip:active, .de-bottomnav__item:active, .de-notice:active, .de-pinpad__key:active, .de-appbar__back:active, .de-appbar__action:active, .de-stepper__key:active,
+  .de-savebar__action:active, .de-toast__action:active, .st-tile:active, .st-opt:active, .st-card:active, .tc-att__main:active, .de-card:active, .de-today:active {
+    transition: transform var(--de-dur-instant) var(--de-ease-standard), background-color var(--de-dur-instant) var(--de-ease-standard), color var(--de-dur-fast) var(--de-ease-standard), opacity var(--de-dur-instant) var(--de-ease-standard), border-color var(--de-dur-fast) var(--de-ease-standard); }
+  :root.v6-ready .de-btn:active,
+  :root.v6-ready .de-row:active,
+  :root.v6-ready .de-chip:active,
+  :root.v6-ready .de-bottomnav__item:active,
+  :root.v6-ready .de-notice:active,
+  :root.v6-ready .de-pinpad__key:active,
+  :root.v6-ready .de-appbar__back:active,
+  :root.v6-ready .de-appbar__action:active,
+  :root.v6-ready .de-stepper__key:active,
+  :root.v6-ready .de-savebar__action:active,
+  :root.v6-ready .de-toast__action:active,
+  :root.v6-ready .st-tile:active,
+  :root.v6-ready .st-opt:active,
+  :root.v6-ready .st-card:active,
+  :root.v6-ready .tc-att__main:active,
+  :root.v6-ready .de-card:active,
+  :root.v6-ready .de-today:active {
+    transition: transform var(--de-dur-instant) var(--de-ease-standard), background-color var(--de-dur-instant) var(--de-ease-standard), color var(--de-dur-fast) var(--de-ease-standard), opacity var(--de-dur-instant) var(--de-ease-standard), border-color var(--de-dur-fast) var(--de-ease-standard); }
+  .de-btn:active:not([disabled]):not(.is-disabled), .de-btn--primary:not([disabled]):active { transform: scale(0.96); }
+  a.de-row:active, button.de-row:active, .de-notice:active, .tc-att__main:active, .st-card:active, .de-card:active, .de-today:active { transform: scale(0.98); }
+  .de-chip:active, button.de-chip:active, .de-appbar__back:active, .de-appbar__action:active, .de-pinpad__key:active, .de-bottomnav__item:active, .de-stepper__key:active:not(:disabled), .de-savebar__action:active { transform: scale(0.95); }
+  .st-tile:active, .st-opt:active { transform: scale(0.96); }
+  .de-check { transition: background-color var(--de-dur-fast) var(--de-ease-standard), border-color var(--de-dur-fast) var(--de-ease-standard); }
+  :root.v6-ready .de-check { transition: background-color var(--de-dur-fast) var(--de-ease-standard), border-color var(--de-dur-fast) var(--de-ease-standard); }
+  .de-field__input { transition: border-color var(--de-dur-fast) var(--de-ease-standard); }
+  :root.v6-ready .de-field__input { transition: border-color var(--de-dur-fast) var(--de-ease-standard); }
+  .de-pindots__dot { transition: background-color var(--de-dur-instant) var(--de-ease-standard), transform var(--de-dur-fast) var(--de-ease-spring-pop); }
+  :root.v6-ready .de-pindots__dot { transition: background-color var(--de-dur-instant) var(--de-ease-standard), transform var(--de-dur-fast) var(--de-ease-spring-pop); }
+  .de-pindots__dot.is-on { transform: scale(1.15); }
+  .de-pindots.is-shake { animation: pin-shake var(--de-dur-slow) var(--de-ease-standard); }
+  .de-states .de-row__sub:not([hidden]) { animation: mo-swap var(--de-dur-base) var(--de-ease-decelerate) both; }
+  .de-empty { animation: mo-rise var(--de-dur-base) var(--de-ease-decelerate) both; }
+
+  /* ---- The current tab icon hops once when its tab opens (the paper bar has its own bubble hop in ui/paper.css). ---- */
+  .de-bottomnav__item.is-on .de-icon { animation: mo-tab var(--de-dur-slow) var(--de-ease-spring-pop); }
   @keyframes mo-tab { 40% { transform: translateY(-3px) scale(1.12); } }
 
-  /* Skeleton: a soft light sweeps across instead of a plain pulse. */
+  /* ---- Skeleton: a soft light sweeps across (linear is right for a sweep). Paused while off screen (ui/states.js). ---- */
   .de-skeleton { position: relative; overflow: hidden; animation: none; }
-  .de-skeleton::after { content: ""; position: absolute; inset: 0; transform: translateX(-100%); background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--de-raised) 70%, transparent), transparent); animation: mo-shimmer 1.3s ease-in-out infinite; }
+  .de-skeleton::after { content: ""; position: absolute; inset: 0; transform: translateX(-100%); background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--de-raised) 70%, transparent), transparent); animation: mo-shimmer 1.3s linear infinite; }
+  .de-states.is-offscreen .de-skeleton::after { animation-play-state: paused; }
   @keyframes mo-shimmer { to { transform: translateX(100%); } }
 
-  /* The splash leaves softly. */
-  .splash.is-leaving { opacity: 0; transition: opacity 180ms ease-out; }
+  /* ---- Splash leaves softly (boot.js adds .is-leaving, then removes it after 200ms). ---- */
+  .splash { transition: opacity var(--de-dur-exit-base) var(--de-ease-accelerate); }
+  .splash.is-leaving { opacity: 0; }
+  @keyframes mo-pop { from { opacity: 0; transform: scale(0.92); } }
 }
 
 /* Plain rules that matter with or without motion. */
@@ -44,34 +131,15 @@ img:not([width]):not([height]):not([class]) { height: auto; }
 
 /* ---- Richer motion (second layer). Still only opacity and transform, still all inside no-preference. ---- */
 @media (prefers-reduced-motion: no-preference) {
-  /* Cards, rows and tiles rise in one after another when a page opens. */
-  .page.is-entering .de-card, .page.is-entering .de-row, .page.is-entering .st-tile, .page.is-entering .tc-att { animation: mo-rise 360ms var(--de-ease) both; }
-  .page.is-entering .st-tile { animation-name: mo-tile; }
-  .page.is-entering .st-tile:nth-child(2n) { animation-delay: 60ms; } .page.is-entering .st-tile:nth-child(3n) { animation-delay: 110ms; } .page.is-entering .st-tile:nth-child(4n) { animation-delay: 160ms; }
-  .page.is-entering .de-card:nth-of-type(2) { animation-delay: 70ms; } .page.is-entering .de-card:nth-of-type(3) { animation-delay: 140ms; } .page.is-entering .de-card:nth-of-type(n+4) { animation-delay: 200ms; }
-  @keyframes mo-tile { from { opacity: 0; transform: translateY(14px) scale(0.92); } }
-
-  /* Bottom sheet slides up, a toast bounces in, a save strip pops in. */
-  .de-sheet-scrim.is-open .de-sheet { animation: mo-sheet 300ms var(--de-ease-spring) both; }
-  @keyframes mo-sheet { from { transform: translateY(40px); opacity: 0.6; } }
-  .de-toast--fixed { animation: mo-toast 320ms var(--de-ease-spring) both; }
-  @keyframes mo-toast { from { opacity: 0; transform: translateY(18px) scale(0.96); } }
-  .de-savebar { animation: mo-save 380ms var(--de-ease-spring) both; }
-  @keyframes mo-save { from { opacity: 0; transform: translateY(14px) scale(0.94); } }
-  .de-savebar--saved .ai-check { animation: mo-tab 520ms var(--de-ease-spring) 120ms both; }
-
-  /* Pressing anything big feels soft. */
-  .st-tile, .st-opt, .st-card, .de-btn--primary { transition: transform var(--de-t-press) var(--de-ease), background-color var(--de-t-press) var(--de-ease); }
-  .st-tile:active, .st-opt:active { transform: scale(0.95); }
-  .de-btn--primary:not([disabled]):active { transform: scale(0.97); }
-  .tc-att__main:active { transform: scale(0.98); }
+  @keyframes mo-tile { from { opacity: 0; transform: translateY(var(--de-rise)) scale(0.96); } }
+  .de-savebar--saved .ai-check { animation: mo-tab var(--de-dur-celebrate) var(--de-ease-spring-pop) 120ms both; }
   @media (hover: hover) { .st-tile:hover { transform: translateY(-2px); } }
 
   /* Icons that already live in the sprite get a small move of their own (matched by the symbol they use). */
   .de-icon:has(use[href="#i-bell"]) { transform-origin: 50% 8%; animation: mo-ring 1.6s ease-in-out 600ms 2 both; }
   @keyframes mo-ring { 0%, 40%, 100% { transform: rotate(0); } 8% { transform: rotate(14deg); } 16% { transform: rotate(-12deg); } 24% { transform: rotate(8deg); } 32% { transform: rotate(-5deg); } }
   .de-icon:has(use[href="#i-chat"]), .de-icon:has(use[href="#i-people"]) { transform-origin: 50% 100%; }
-  .is-on > .de-icon:has(use[href="#i-chat"]), .is-on .de-icon:has(use[href="#i-chat"]) { animation: mo-tab 360ms var(--de-ease-spring), mo-nod 480ms ease-out 360ms; }
+  .is-on > .de-icon:has(use[href="#i-chat"]), .is-on .de-icon:has(use[href="#i-chat"]) { animation: mo-tab var(--de-dur-slow) var(--de-ease-spring-pop), mo-nod 480ms ease-out 360ms; }
   @keyframes mo-nod { 40% { transform: rotate(-8deg); } 70% { transform: rotate(5deg); } }
   .de-icon:has(use[href="#i-gamepad"]), .is-on .de-icon:has(use[href="#i-play"]) { animation: ai-wobble 900ms ease-in-out 1 both; }
   .de-icon:has(use[href="#i-gift"]) { animation: ai-wobble 1s ease-in-out 800ms 2 both; }
@@ -80,18 +148,43 @@ img:not([width]):not([height]):not([class]) { height: auto; }
   .de-icon:has(use[href="#i-refresh"]):active { animation: mo-spin 500ms ease-out; } @keyframes mo-spin { to { transform: rotate(360deg); } }
   .de-icon:has(use[href="#i-alert"]) { animation: mo-shake 700ms ease-in-out 500ms 1 both; }
   @keyframes mo-shake { 20%, 60% { transform: translateX(-2px); } 40%, 80% { transform: translateX(2px); } }
-  .de-icon:has(use[href="#i-check"]) { animation: mo-tab 500ms var(--de-ease-spring) both; }
+  .de-icon:has(use[href="#i-check"]) { animation: mo-tab var(--de-dur-slow) var(--de-ease-spring-pop) both; }
 
   /* Badges and numbers: a gentle heartbeat, then still. */
   .de-bottomnav__badge, .de-badge:not(.de-badge--dot) { animation: mo-beat 1.6s ease-in-out 700ms 3 both; }
   @keyframes mo-beat { 0%, 100% { transform: scale(1); } 20% { transform: scale(1.22); } 40% { transform: scale(1); } }
-  .gx-big, .tc-count, .v7-big { animation: mo-numpop 520ms var(--de-ease-spring) both; }
+  .gx-big, .tc-count, .v7-big { animation: mo-numpop var(--de-dur-celebrate) var(--de-ease-spring-pop) both; }
   @keyframes mo-numpop { from { opacity: 0; transform: scale(0.8); } }
-  .gx-cal__d--present i { animation: mo-tab 400ms var(--de-ease-spring) both; }
+  .gx-cal__d--present i { animation: mo-tab var(--de-dur-slow) var(--de-ease-spring-pop) both; }
   .gx-cal__d:nth-child(7n+1) i { animation-delay: 0ms; } .gx-cal__d:nth-child(7n+3) i { animation-delay: 80ms; } .gx-cal__d:nth-child(7n+5) i { animation-delay: 160ms; }
 
   /* The streak diamond and mascot already wiggle; the stars and chips pop in. */
-  .de-chip--good, .de-chip--now { animation: mo-pop 300ms var(--de-ease-spring) both; }
-  .gm-mission .gm-dots i.is-on { animation: mo-tab 420ms var(--de-ease-spring) both; }
+  .de-chip--good, .de-chip--now { animation: mo-pop var(--de-dur-fast) var(--de-ease-spring-pop) both; }
+  .gm-mission .gm-dots i.is-on { animation: mo-tab var(--de-dur-slow) var(--de-ease-spring-pop) both; }
   .gm-mission .gm-dots i.is-on:nth-child(2) { animation-delay: 120ms; } .gm-mission .gm-dots i.is-on:nth-child(3) { animation-delay: 240ms; }
+}
+
+/* ---- Sheet, scrim and the tab bubble glide must also beat the 2.5s ".v6-ready *" colour transition of ui/today.css ---- */
+@media (prefers-reduced-motion: no-preference) {
+  :root.v6-ready .de-sheet { transition: transform var(--de-dur-exit-slow) var(--de-ease-accelerate), visibility 0s linear var(--de-dur-exit-slow); }
+  :root.v6-ready .de-sheet.is-open { transition: transform var(--de-dur-slow) var(--de-ease-decelerate), visibility 0s; }
+  :root.v6-ready .de-sheet-scrim { transition: opacity var(--de-dur-exit-slow) var(--de-ease-accelerate), visibility 0s linear var(--de-dur-exit-slow); }
+  :root.v6-ready .de-sheet-scrim.is-open { transition: opacity var(--de-dur-slow) var(--de-ease-standard), visibility 0s; }
+  :root.v6-ready .de-bottomnav.is-moving { transition: --p var(--de-dur-slow) cubic-bezier(.34, 1.45, .5, 1); }
+  :root.v6-ready .de-bottomnav__knob > span { transition: transform var(--de-dur-fast) var(--de-ease-spring-pop); }
+  :root.v6-ready .splash { transition: opacity var(--de-dur-exit-base) var(--de-ease-accelerate); }
+}
+
+/* ---- Reduced motion, the safety net. Nearly everything above already sits inside no-preference; this catches whatever else
+   was written without that guard (loops, springs, fades): it finishes at once and never repeats. Colours still change, only instantly. ---- */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0s !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    transition-delay: 0s !important;
+    scroll-behavior: auto !important;
+  }
+  .page.is-leaving { display: none; }
 }
