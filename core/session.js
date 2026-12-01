@@ -29,8 +29,18 @@ export async function exchange(id, pin) {
   if (r.status >= 500) return { ok: false, kind: 'busy' };
   return { ok: false, kind: 'bad' };
 }
+// When the access token (a JWT) stops working, read from the token itself: no network, no waiting. null = not a readable JWT (then the server decides).
+const expOf = (() => { let last = null, v = null; return tok => { if (tok === last) return v; last = tok; v = null; try { const b = String(tok).split('.')[1].replace(/-/g, '+').replace(/_/g, '/'); const e = JSON.parse(atob(b + '='.repeat((4 - b.length % 4) % 4))).exp; v = Number.isFinite(e) ? e * 1000 : null; } catch { /* not a JWT */ } return v; }; })();
+let refreshFailedAt = 0;
 export const session = {
   get: () => s,
+  // true when the saved access token is already expired (or ends within 20 s). The first calls then refresh once up front, instead of failing with 401 and retrying.
+  expired: (now = Date.now()) => { const e = s?.access ? expOf(s.access) : null; return e != null && e - now < 20000; },
+  // Refreshes only when expired; never throws; one try per 15 s while the net is down. Used by core/api.js before a call, never at app start.
+  async ensureFresh() {
+    if (!s?.refresh || !session.expired() || Date.now() - refreshFailedAt < 15000) return;
+    if (!await session.refresh()) refreshFailedAt = Date.now();
+  },
   has: () => !!s?.refresh,
   uid: () => s?.uid || null,
   token: () => s?.access || null,

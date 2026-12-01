@@ -17,9 +17,9 @@ export async function me() { if (self.get()) return self.get(); const r = await 
 // { kind, data } from a table answer. map turns the rows into the page's data.
 export const wrap = (res, map) => ({ kind: res.kind, data: res.kind === 'ok' ? (map ? map(rows(res)) : rows(res)) : undefined });
 // dataPage for a student: waits for the student's record, then calls load(rec). No record -> a kind note and the office number.
-export function studentPage({ key, load, isEmpty, empty, draw }) {
+export function studentPage({ key, load, isEmpty, empty, draw, swr = true, tables }) {
   let none = false;
-  return dataPage({ key, isEmpty: d => none || !!isEmpty?.(d), empty: () => (none ? noRecState() : empty()), draw,
+  return dataPage({ key, swr, tables, isEmpty: d => none || !!isEmpty?.(d), empty: () => (none ? noRecState() : empty()), draw,
     load: async () => { const rec = await me(); none = !rec; return rec ? load(rec) : { kind: 'ok', data: [] }; } });
 }
 // What to show when there is no student record: "not linked yet" only when the server said so; a failed read is an offline / error state with a retry.

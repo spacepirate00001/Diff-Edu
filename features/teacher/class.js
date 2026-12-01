@@ -41,10 +41,10 @@ function noteCard() {
 
 export function classTab(ctx) {
   const page = dataPage({
-    key: 'classtab',
+    key: 'classtab', swr: true, daily: true, tables: ['class_periods', 'batches', 'students', 'student_batches', 'period_attendance', 'class_ratings'],
     load: async () => {
       const rt = await loadRoutine(session.uid()); if (rt.kind !== 'ok') return rt;
-      const ds = await loadDayState(rt.data.periods);
+      const ds = await loadDayState(rt.data.periods, rt.data.batchesOk ? rt.data.batches : undefined);
       return { kind: ds.kind === 'ok' ? 'ok' : ds.kind, data: { periods: rt.data.periods, state: ds.data?.state || {} } };
     },
     isEmpty: () => false,

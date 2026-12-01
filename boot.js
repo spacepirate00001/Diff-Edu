@@ -30,7 +30,7 @@ import { installCrashWatch } from './core/crash.js';
 
 const root = document.getElementById('app');
 const params = new URLSearchParams(location.search);
-let shell = null, view = null, page = null, gate = null, consentDone = true, returnTo = null, navId = 0, sizeAsked = false, fake = null;
+let migrated = Promise.resolve(), shell = null, view = null, page = null, gate = null, consentDone = true, returnTo = null, navId = 0, sizeAsked = false, fake = null;
 
 const me = () => session.me();
 const signedIn = () => session.has() && !!me();
@@ -52,6 +52,11 @@ async function enterApp() {
   const m = me();
   inbox.reset(); features.reset(); kids.reset(); self.reset();
   if (!tabsFor(m.role)) return false;
+  // Saved copies from the last visit are put in place before anything is drawn (core/cache.js: 3 days at most, never older than this phone's own last write),
+  // so the first screen has its data on the first paint; every fresh read below follows at once and replaces them in place.
+  if (m.role === 'guardian' && kids.hydrate()) import('./features/today/extras.js').then(x => x.loadExtras(kids.list())).catch(() => {});   // the per-child reads start now; the screen that opens in a moment shares them (core/api.js)
+  if (m.role === 'student') { self.hydrate(); rpc('today_student'); }
+  inbox.hydrate();
   // The three first questions to the server go out together (they used to wait for each other), and a saved answer from the last visit
   // is used straight away while the fresh one loads quietly behind it. A failed or slow read never blocks the app.
   const uid = session.uid(), seenKey = 'de.next.consent.' + uid;
@@ -68,15 +73,19 @@ async function enterApp() {
   await Promise.all([savedFeatures ? null : withTimeout(featuresP, 6000, null), consentKnown ? null : withTimeout(consentP, 6000, true)]);
   consentDone = consentKnown ? true : await withTimeout(consentP, 1, true);
   gate = router.nextGate({ me: m, consentDone });
-  startFlushing();
+  migrated.then(startFlushing);
   if (m.role === 'guardian') kids.load();
   if (m.role === 'student') self.load();
   if (m.role === 'student') presence.start();
-  sky.load(); inbox.load();
-  if (store.get('de.next.opened') !== dhakaDay()) { store.set('de.next.opened', dhakaDay()); rpc('log_app_open'); }
+  sky.load();
+  // The inbox (five reads and the biggest answers) only feeds the bell badge: it goes after the first screen has its own data, so the screen's reads get the slow line first.
+  setTimeout(() => inbox.load(), fake ? 0 : 1500);
+  if (store.get('de.next.opened') !== dhakaDay()) { store.set('de.next.opened', dhakaDay()); setTimeout(() => rpc('log_app_open'), fake ? 0 : 3000); }
+  setTimeout(() => cache.prune(session.uid()), 4000);   // other people's copies and copies older than 3 days go
   return true;
 }
 async function afterSignIn() {
+  cache.prune(session.uid());   // another person's saved copies never stay on this phone
   if (!await enterApp()) return showNoApp();
   const back = returnTo && !router.PUBLIC.includes(returnTo) ? returnTo : null; returnTo = null;
   router.replace(gate || back || '/today');
@@ -221,13 +230,17 @@ async function start() {
       window.DeDebug = { ctx, net, inbox, kids, router, session, outbox, prefs, sky, features };
     }
   }
-  await migrateLegacy();
+  migrated = migrateLegacy().catch(() => {});   // IndexedDB can be slow to open on a phone: the first screen does not wait for it (it is awaited before any sending starts)
+  if (fake) await migrated;
   sky.apply(); sky.startClock();
   // The printed QR code (/?install=1) opens the coaching landing page + install guide first, then the normal start (as the old app did).
   if (/[?&](install|guide)=1/.test(location.search)) {
     try { const { DeGuide } = await import('./features/landing/guide.js'); if (DeGuide.wanted()) await DeGuide.show(); } catch (e) { console.error(e); } // a broken guide must never block the app
   }
   if (session.has()) {
+    // The role's page code starts downloading / compiling now, in parallel with everything below (it was only asked for after the profile and the first reads were done).
+    const roleNow = cache.get(session.uid(), 'me')?.v?.role;
+    if (['guardian', 'student', 'teacher', 'admin'].includes(roleNow)) import(`./roles/${roleNow}.js`).catch(() => {});
     // A saved copy of the profile from the last visit opens the app at once; the fresh copy loads behind it (a changed role reloads the app).
     const saved = cache.get(session.uid(), 'me');
     let r;

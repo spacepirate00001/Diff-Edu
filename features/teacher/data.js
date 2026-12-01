@@ -20,15 +20,16 @@ export async function loadRoutine(uid) {
   if (p.kind !== 'ok') return fail(p);
   const batches = b.kind === 'ok' ? rows(b) : [];
   setBatchStarts(batches);
-  return { kind: 'ok', data: { periods: myPeriods(rows(p), uid), batches } };
+  return { kind: 'ok', data: { periods: myPeriods(rows(p), uid), batches, batchesOk: b.kind === 'ok' } };
 }
 const sortRoster = l => l.slice().sort((a, b) => a.class_level - b.class_level || (parseInt(a.roll, 10) || 999) - (parseInt(b.roll, 10) || 999));
 export const studentView = s => ({ id: s.id, class_level: s.class_level, roll: s.roll, name: s.profile?.full_name || 'শিক্ষার্থী', login: s.profile?.login_id || '' });
 // Students of one shift (their batch, plus those who also come to this shift through student_batches).
-export async function loadRoster(shift) {
-  const b = await sel('batches', `select=id&shift=eq.${shift}`);
-  if (b.kind !== 'ok') return fail(b);
-  const ids = rows(b).map(x => x.id);
+// batches: the batch list the routine read already has (then there is no second trip for it)
+export async function loadRoster(shift, batches) {
+  let ids;
+  if (Array.isArray(batches)) ids = batches.filter(x => x.shift === shift).map(x => x.id);
+  else { const b = await sel('batches', `select=id&shift=eq.${shift}`); if (b.kind !== 'ok') return fail(b); ids = rows(b).map(x => x.id); }
   if (!ids.length) return { kind: 'ok', data: [] };
   const [main, extra] = await Promise.all([sel('students', `select=${ST}&batch_id=${list(ids)}&active=is.true&order=roll`), sel('student_batches', `select=student_id&batch_id=${list(ids)}`)]);
   if (main.kind !== 'ok') return fail(main);
@@ -42,8 +43,8 @@ export async function loadRoster(shift) {
 const local = new Map();
 export const rememberAttendance = (key, d, ids, statuses) => { const m = local.get(key + d) || {}; for (const id of ids) m[id] = { present: isPresent(statuses[id] || 'present') }; local.set(key + d, m); };
 export const rememberRatings = (key, d, ratings) => { const m = local.get('r' + key + d) || {}; Object.assign(m, ratings); local.set('r' + key + d, m); };
-export async function loadPeriodView({ shift, slot, levels }) {
-  const r = await loadRoster(shift);
+export async function loadPeriodView({ shift, slot, levels }, batches) {
+  const r = await loadRoster(shift, batches);
   if (r.kind !== 'ok') return r;
   const roster = levels ? r.data.filter(s => levels.includes(s.class_level)) : r.data;
   const d = today(), key = periodKey(shift, slot);
@@ -58,10 +59,10 @@ export async function loadPeriodView({ shift, slot, levels }) {
   return { kind: 'ok', data: { roster, saved, savedR, day: d } };
 }
 // Per period counts for "আজ": { state: { [key]: { total, marked, rated, present } }, absent: [{ id, name, roll, level, p }] }. One failed period does not hide the others.
-export async function loadDayState(periods) {
+export async function loadDayState(periods, batches) {
   const state = {}, absent = []; let kind = 'ok';
   await Promise.all(periods.map(async p => {
-    const r = await loadPeriodView(p);
+    const r = await loadPeriodView(p, batches);
     if (r.kind !== 'ok') { kind = r.kind; return; }
     const { roster, saved, savedR } = r.data, ids = roster.map(s => s.id);
     state[p.key] = { total: ids.length, marked: ids.filter(id => id in saved).length, rated: ids.filter(id => saved[id]?.present && id in savedR).length, present: ids.filter(id => saved[id]?.present).length };

@@ -1,5 +1,5 @@
 // Inbox state shared by the inbox page and the badges (bell, tab). Remembers the last copy per user, and the last visit on this phone.
-import { cache } from '../../core/cache.js';
+import { cache, MAX_AGE } from '../../core/cache.js';
 import { session } from '../../core/session.js';
 import { store } from '../../core/store.js';
 import { KEYS } from '../../core/config.js';
@@ -21,11 +21,17 @@ export const inbox = {
   visit() { const before = inbox.seenAt(); store.set(seenKey(), String(Date.now())); emit(); return before; },
   // Read a server-read note locally (after rpc mark_*_read succeeded).
   markRead(rowId) { const r = st.rows.find(x => x.id === rowId); if (r && r.read === false) { r.read = true; emit(); } },
+  // The last copy from the phone (for the bell badge and the page's first draw), before the fresh read has answered.
+  hydrate() {
+    if (st.status !== 'idle') return;
+    const c = cache.get(session.uid(), 'inbox', { maxAge: MAX_AGE, fresh: true });
+    if (c && Array.isArray(c.v?.rows)) { st = { ...st, rows: c.v.rows, staleAt: c.at, status: 'cached' }; emit(); }
+  },
   async load({ more = false } = {}) {
     const role = session.me()?.role, uid = session.uid();
     if (!role) return st;
     if (more) st.pages += 1;
-    if (st.status === 'idle') { const c = cache.get(uid, 'inbox'); if (c) st = { ...st, rows: c.v.rows, staleAt: c.at, status: 'cached' }; }
+    if (st.status === 'idle') { const c = cache.get(uid, 'inbox'); if (c) st = { ...st, rows: c.v.rows, staleAt: c.at, status: 'cached' }; }   // (an older copy is still better than nothing while the net is down)
     st.loading = true; emit();
     const r = await loadSources(role, st.pages);
     st.loading = false;

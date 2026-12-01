@@ -4,7 +4,7 @@ import { h } from '../../ui/dom.js';
 import { skyHeader, skyButtons, firstName } from '../today/today.js';
 import { stateCard, loading, offlineState, errorState, staleBanner } from '../../ui/states.js';
 import { rpc } from '../../core/api.js';
-import { cache } from '../../core/cache.js';
+import { cache, MAX_AGE } from '../../core/cache.js';
 import { session } from '../../core/session.js';
 import { sky } from '../../core/sky.js';
 import { self } from '../../core/student-self.js';
@@ -36,18 +36,21 @@ export function studentToday(ctx) {
   const cards = h('div', { class: 'v6-cards', id: 'st-cards', 'aria-live': 'polite' });
   const root = h('div', { class: 'today-root' }, skyHeader({ child: false, actions: skyButtons(ctx) }), cards);
   const uid = session.uid();
-  let dead = false, run = 0, ask = null;
+  let dead = false, run = 0, ask = null, shown = null;
   const paint = () => window.TodayV7?.paintSky?.(firstName(ctx.me.full_name));
   const off = sky.subscribe(paint);
-  import('../diffy/diffy-chat.js').then(m => { if (m.diffyAvailable() && !dead) { ask = () => m.openDiffy({ ctx, kid: self.get(), student: true }); go(true); } });
+  import('../diffy/diffy-chat.js').then(m => { if (m.diffyAvailable() && !dead) { ask = () => m.openDiffy({ ctx, kid: self.get(), student: true }); shown = null; go(true); } });
 
   async function load() {
-    const rec = await me();
-    if (!rec) return { kind: 'noself' };
-    const [t, pv] = await Promise.all([rpc('today_student'), loadPreviewInputs(rec.id)]);
+    // today_student does not need the student's id: it starts now, together with the first read of the record; the week and trend reads start the moment the id is known
+    const tP = rpc('today_student');
+    const core = await self.core();
+    if (!core && !await me()) return { kind: 'noself' };
+    const rec = core || self.get();
+    const [t, pv] = await Promise.all([tP, loadPreviewInputs(rec.id)]);
     if (t.kind !== 'ok' && pv.kind !== 'ok') return { kind: t.kind === 'offline' || pv.kind === 'offline' ? 'offline' : 'error' };
     const data = buildToday({ t: t.kind === 'ok' ? t.data : null, att: pv.kind === 'ok' ? pv.data.att : [], ratings: pv.kind === 'ok' ? pv.data.ratings : [] });
-    cache.set(uid, 'stoday', data);
+    cache.set(uid, 'stoday', data, ['attendance', 'class_ratings', 'homework', 'homework_done', 'exams', 'student_rewards']);
     return { kind: 'ok', data };
   }
   function draw(d, stale) {
@@ -59,12 +62,14 @@ export function studentToday(ctx) {
   }
   async function go(quiet) {
     const me0 = ++run;
-    if (!quiet && !(quiet === undefined && cache.get(uid, 'stoday'))) cards.replaceChildren(loading(3));
-    const old = cache.get(uid, 'stoday')?.v;
-    if (quiet === undefined && old) draw(old);   // the last copy shows at once, the fresh one replaces it
+    const hit = cache.get(uid, 'stoday', { maxAge: MAX_AGE, fresh: true, sameDay: true });   // saved today, and never older than this phone's own last write
+    if (!quiet && !(quiet === undefined && hit)) cards.replaceChildren(loading(3));
+    const old = (hit || cache.get(uid, 'stoday'))?.v;
+    if (quiet === undefined && hit) { shown = JSON.stringify(hit.v); draw(hit.v); }   // the last copy shows at once, the fresh one replaces it
     const r = await load();
     if (dead || me0 !== run) return;
-    if (r.kind === 'ok') return draw(r.data);
+    if (r.kind === 'ok') { const sig = JSON.stringify(r.data); if (sig !== shown) { shown = sig; draw(r.data); } return; }   // the same answer: nothing is redrawn
+    shown = null;
     if (r.kind === 'noself') return cards.replaceChildren(noRecState(() => go()));
     if (old) return draw(old, r.kind === 'offline' ? 'offline' : 'error');
     cards.replaceChildren(r.kind === 'offline' ? offlineState(() => go()) : errorState(() => go()));

@@ -43,6 +43,7 @@ function reviewCard(ctx, items, onChange) {
   return h('section', { class: 'de-card tc-card', 'aria-label': 'ক্যামেরার সন্দেহ' }, h('h2', { class: 'tc-h', text: 'ক্যামেরা যাচাই' }), h('p', { class: 'tc-cap', text: 'ক্যামেরা পুরোপুরি নিশ্চিত নয়। আপনি "ঠিক" বা "ভুল" না চাপলে অভিভাবকের কাছে কোনো তথ্য যাবে না।' }), list);
 }
 
+const TDAY_TABLES = ['class_periods', 'batches', 'students', 'student_batches', 'period_attendance', 'class_ratings', 'attendance', 'homework'];
 export function teacherToday(ctx) {
   const line = h('p', { class: 'staff-wx' }), hi = h('h2', { class: 'staff-hi' });
   const paint = () => {
@@ -52,10 +53,12 @@ export function teacherToday(ctx) {
   };
   paint(); const off = sky.subscribe(paint);
   const body = dataPage({
-    key: 'tday',
+    key: 'tday', swr: true, daily: true, tables: TDAY_TABLES,
     load: async () => {
+      // the camera list and the homework check do not depend on the routine: they travel with it, not after it
+      const rvP = loadReview(), hwP = homeworkPostedToday();
       const rt = await loadRoutine(session.uid()); if (rt.kind !== 'ok') return rt;
-      const [ds, rv, hw] = await Promise.all([loadDayState(rt.data.periods), loadReview(), homeworkPostedToday()]);
+      const [ds, rv, hw] = await Promise.all([loadDayState(rt.data.periods, rt.data.batchesOk ? rt.data.batches : undefined), rvP, hwP]);
       if (ds.kind !== 'ok') return ds;
       return { kind: 'ok', data: { periods: rt.data.periods, state: ds.data.state, absent: ds.data.absent, review: rv.kind === 'ok' ? rv.data : null, hw } };
     },
