@@ -66,7 +66,7 @@
   function sync() { if (document.hidden) root.setAttribute("data-hidden", ""); else root.removeAttribute("data-hidden"); }
   document.addEventListener("visibilitychange", sync); sync();
   if (!("IntersectionObserver" in window) || !("MutationObserver" in window)) return;
-  var SEL = ".de-mascot, .v6-sky, .lk-hero, .lk-av, .lk-badges, .gd-ring, .ld-dd, .ld-badge, .ld-days, .ld-b2, .ev-dot";
+  var SEL = ".de-mascot, .lg-diffy, .v6-sky, .lk-hero, .lk-av, .lk-badges, .gd-ring, .ld-dd, .ld-badge, .ld-days, .ld-b2, .ev-dot";
   var seen = new WeakSet(), queued = false;
   var io = new IntersectionObserver(function (es) { es.forEach(function (e) { e.target.classList.toggle("is-off", !e.isIntersecting); }); }, { rootMargin: "48px" });
   function scan() {
