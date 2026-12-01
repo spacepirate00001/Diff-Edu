@@ -57,3 +57,26 @@
     });
   }).catch(function () { /* no mascot, the screen still works */ });
 })();
+
+// Loop governor (motion rule 3): endless animations (the mascot's bob, the sky, shop effects, landing glows) stop when the tab is hidden and when they are off screen.
+// The CSS side lives in ui/today.css (:root[data-hidden], .is-off). Nothing here starts an animation; it only pauses the ones that are already looping.
+(function () {
+  "use strict";
+  var root = document.documentElement;
+  function sync() { if (document.hidden) root.setAttribute("data-hidden", ""); else root.removeAttribute("data-hidden"); }
+  document.addEventListener("visibilitychange", sync); sync();
+  if (!("IntersectionObserver" in window) || !("MutationObserver" in window)) return;
+  var SEL = ".de-mascot, .v6-sky, .lk-hero, .lk-av, .lk-badges, .gd-ring, .ld-dd, .ld-badge, .ld-days, .ld-b2, .ev-dot";
+  var seen = new WeakSet(), queued = false;
+  var io = new IntersectionObserver(function (es) { es.forEach(function (e) { e.target.classList.toggle("is-off", !e.isIntersecting); }); }, { rootMargin: "48px" });
+  function scan() {
+    queued = false;
+    [].forEach.call(document.querySelectorAll(SEL), function (el) { if (!seen.has(el)) { seen.add(el); io.observe(el); } });
+  }
+  function later(list) {
+    if (queued) return;
+    for (var i = 0; i < list.length; i++) if (list[i].addedNodes.length) { queued = true; requestAnimationFrame(scan); return; }
+  }
+  new MutationObserver(later).observe(root, { childList: true, subtree: true });
+  scan();
+})();

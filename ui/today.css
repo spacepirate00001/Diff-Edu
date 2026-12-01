@@ -205,7 +205,11 @@ body { background: var(--v6-page); color: var(--de-ink); font: var(--de-body); }
   .v6-sky[data-flash="1"] > .v6-flash { animation: v6-flash 8s linear infinite; }
   .v7-ring::before { animation: v7-ring var(--de-t-count) var(--de-ease) both; }
   :root[data-wx^="rain"], :root[data-wx^="storm"], :root[data-wx^="drizzle"] { --de-t-bob: 6s; }   /* a calmer ডিফি in the rain */
-  .v6-ready, .v6-ready *:not(.v6-rain):not(.v6-flash) { transition: background-color 2.5s linear, border-color 2.5s linear, color 2.5s linear; }
+  /* The sky changes colour slowly (2.5 s) when the weather or the hour moves. This used to be on EVERY element once the আজ page had opened, which also made every
+     button, chip and answer in the app fade its colours for 2.5 s and dropped their press transitions. Now only the things that wear the sky colours do it, and
+     :where() keeps the rule weaker than any component's own transition. */
+  :where(.v6-ready) :where(.tg-screen, .v6-body, .v6-greet, .v6-wx, .v6-childbtn, .v6-child__sub, .v6-brand__t b, .v6-brand__t span, .v6-card, .v6-cloud, .v6-ask, .v7-hero--b .v7-bot, .v7-hero--c, .v7-glow, .full--cream, .welcome, .inbox-chips, .de-bottomnav) { transition: background-color 2.5s linear, border-color 2.5s linear, color 2.5s linear; }
+  :where(.v6-ready) body, :where(.v6-ready) { transition: background-color 2.5s linear, color 2.5s linear; }
   .v6-ready .v6-sky.v6-sky { transition: --v6-a 2.5s linear, --v6-b 2.5s linear, --v6-c 2.5s linear, --v6-ink 2.5s linear, --v6-ink2 2.5s linear; }
 }
 @keyframes v6-glow { 50% { transform: scale(1.08); } }
@@ -222,3 +226,17 @@ body { background: var(--v6-page); color: var(--de-ink); font: var(--de-body); }
 :root[data-text="large"] .v7-sticker { width: 136px; height: 136px; }
 :root[data-text="large"] .v6-logo, :root[data-text="large"] .v6-avatar { width: 52px; height: 52px; }
 :root[data-text="large"] .v6-notice .de-notice__text { white-space: normal; }
+
+/* ---- loops: paused when the tab is hidden (data-hidden, set in ui/diffy.js) or when the thing is off screen (.is-off, set by the same script) ---- */
+:root[data-hidden] *, :root[data-hidden] *::before, :root[data-hidden] *::after, .is-off, .is-off *, .is-off::before, .is-off::after, .is-off *::before, .is-off *::after { animation-play-state: paused !important; }
+
+/* ---- shared small moves (global): a chat bubble that has just arrived, an empty state that settles in ---- */
+@keyframes tg-bubble { from { opacity: 0; transform: translateY(10px) scale(0.92); } }
+@keyframes tg-settle { from { opacity: 0; transform: translateY(8px); } }
+@media (prefers-reduced-motion: no-preference) {
+  .de-msg.is-new { animation: tg-bubble 260ms var(--de-ease, cubic-bezier(0.2, 0, 0, 1)) backwards; }
+  .de-msg--me.is-new { transform-origin: 100% 100%; }
+  .de-msg--bot.is-new { transform-origin: 0 100%; }
+  .de-empty > * { animation: tg-settle 320ms var(--de-ease, cubic-bezier(0.2, 0, 0, 1)) backwards; }
+  .de-empty > :nth-child(2) { animation-delay: 60ms; } .de-empty > :nth-child(n+3) { animation-delay: 120ms; }
+}

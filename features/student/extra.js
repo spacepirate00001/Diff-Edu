@@ -21,15 +21,17 @@ export const flashPage = () => studentPage({
   empty: () => emptyState('এই ক্লাসের ফ্ল্যাশকার্ড এখনো নেই', 'শিক্ষক কার্ড যোগ করলে এখানে দেখা যাবে।'),
   draw: cards => {
     const subjects = [...new Set(cards.map(c => c.subject))], box = h('div', { class: 'st-page' });
-    let subj = subjects[0], i = 0, flip = false;
+    let subj = subjects[0], i = 0, flip = false, turned = false;   // turned: this paint comes from a tap on the card, so it plays the flip
     const paint = () => {
       const list = cards.filter(c => c.subject === subj), c = list[i];
       put(box, subjects.length > 1 ? chipRow('বিষয়', subjects.map(s => chip(s, s === subj, () => { subj = s; i = 0; flip = false; paint(); }))) : null,
         h('p', { class: 'de-row__sub st-center', text: bn(`${i + 1}/${list.length}${c.chapter_name ? ' · ' + c.chapter_name : ''}`) }),
-        h('button', { class: 'de-card st-flash' + (flip ? ' is-back' : ''), type: 'button', 'aria-label': flip ? `উত্তর: ${c.back}. চাপলে প্রশ্ন দেখাবে` : `প্রশ্ন: ${c.front}. চাপলে উত্তর দেখাবে`, onclick: () => { flip = !flip; paint(); } },
+        h('button', { class: 'de-card st-flash' + (flip ? ' is-back' : '') + (turned ? ' is-turn' : ''), type: 'button', 'aria-label': flip ? `উত্তর: ${c.back}. চাপলে প্রশ্ন দেখাবে` : `প্রশ্ন: ${c.front}. চাপলে উত্তর দেখাবে`, onclick: () => { flip = !flip; turned = true; paint(); } },
           h('span', { class: 'de-row__sub', text: (flip ? 'উত্তর' : 'প্রশ্ন') + ' · চাপলে উল্টাবে' }), h('b', { class: 'st-flash__t', text: flip ? c.back : c.front })),
         h('div', { class: 'st-actions' }, h('button', { class: 'de-btn de-btn--secondary', type: 'button', disabled: i === 0, onclick: () => { i--; flip = false; paint(); }, text: '‹ আগের' }),
           h('button', { class: 'de-btn de-btn--primary', type: 'button', disabled: i >= list.length - 1, onclick: () => { i++; flip = false; paint(); }, text: 'পরের ›' })));
+      if (turned) box.querySelector('.st-flash')?.focus({ preventScroll: true });   // the card is rebuilt, so keep the focus on it
+      turned = false;
     };
     paint();
     return box;
