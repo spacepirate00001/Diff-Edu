@@ -37,7 +37,7 @@ export function studentToday(ctx) {
   const root = h('div', { class: 'today-root' }, skyHeader({ child: false, actions: skyButtons(ctx) }), cards);
   const uid = session.uid();
   let dead = false, run = 0, ask = null, shown = null;
-  const paint = () => window.TodayV7?.paintSky?.(firstName(ctx.me.full_name));
+  const paint = () => { if (!ctx.me) return; window.TodayV7?.paintSky?.(firstName(ctx.me.full_name)); };
   const off = sky.subscribe(paint);
   import('../diffy/diffy-chat.js').then(m => { if (m.diffyAvailable() && !dead) { ask = () => m.openDiffy({ ctx, kid: self.get(), student: true }); shown = null; go(true); } });
 
