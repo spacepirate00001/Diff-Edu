@@ -1,6 +1,6 @@
 // Admin "মুখ চেনা" (Diff Gate v2):
-//   Tab 1: "অচেনা মুখ" — private signed thumbnail + role chips (অতিথি/অভিভাবক/শিক্ষক/শিক্ষার্থী) + save/ignore
-//   Tab 2: "সবাই কখন এলো" — unified gate_entry_log with role filter chips
+//   Tab 1: "অচেনা মুখ" — private signed thumbnail + role chips + ID picker for student/teacher/guardian (+ manual name fallback)
+//   Tab 2: "সবাই কখন এলো" — unified gate_entry_log with role filter chips + thumbnail photos
 import { h } from '../../ui/dom.js';
 import { chip, chipRow } from '../../ui/chip.js';
 import { field } from '../../ui/field.js';
@@ -42,7 +42,6 @@ async function signedThumbUrl(path) {
     await session.ensureFresh?.();
     const token = session.token() || '';
     if (!token) return '';
-    // Keep path slashes intact so Supabase Storage resolves nested paths properly.
     const cleanPath = String(path).replace(/^\/+/, '').split('/').map(encodeURIComponent).join('/');
     const r = await fetch(`${CFG.url}/storage/v1/object/sign/gate-unknowns/${cleanPath}`, {
       method: 'POST',
@@ -64,26 +63,60 @@ async function signedThumbUrl(path) {
 const selectStyle = 'width:100%;box-sizing:border-box;min-height:46px;padding:10px 12px;border-radius:14px;' +
   'border:1.5px solid var(--de-line);background:var(--de-surface);color:var(--de-ink);font:inherit;';
 
+const thumbBox = (url, size = 88) => url
+  ? h('img', {
+    src: url,
+    alt: 'মুখের ছবি',
+    style: `width:${size}px;height:${size}px;object-fit:cover;border-radius:${Math.round(size * 0.18)}px;border:1.5px solid var(--de-line);flex:0 0 ${size}px;background:var(--de-surface)`,
+  })
+  : h('div', {
+    style: `width:${size}px;height:${size}px;border-radius:${Math.round(size * 0.18)}px;border:1.5px dashed var(--de-line);background:var(--de-surface);` +
+      `display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;flex:0 0 ${size}px;color:var(--de-muted);font-size:${size < 60 ? 10 : 12}px`,
+  }, icon('user'), size >= 60 ? h('span', { text: 'ছবি নেই' }) : null);
+
 export function visitorsPage() {
   let tab = 'unknown';
   let filter = 'all';
 
   const load = async () => {
     if (tab === 'unknown') {
-      const [uRes, sRes] = await Promise.all([
+      const [uRes, sRes, pRes] = await Promise.all([
         sel('gate_unknown_faces', 'select=id,camera,seen_at,thumb_path&status=eq.pending&order=seen_at.desc&limit=30'),
         sel('students', 'select=id,roll,class_level,profiles(full_name,login_id)&active=is.true&order=class_level,roll'),
+        sel('profiles', 'select=id,role,full_name,login_id&role=in.(teacher,guardian)&order=full_name&limit=1000'),
       ]);
       if (uRes.kind !== 'ok') return { kind: uRes.kind === 'offline' ? 'offline' : 'error' };
       const unknowns = rows(uRes);
       const students = sRes.kind === 'ok' ? rows(sRes) : [];
+      const profiles = pRes.kind === 'ok' ? rows(pRes) : [];
+      const teachers = profiles.filter(p => p.role === 'teacher');
+      const guardians = profiles.filter(p => p.role === 'guardian');
       const urls = await Promise.all(unknowns.map(u => signedThumbUrl(u.thumb_path)));
-      return { kind: 'ok', data: { tab: 'unknown', unknowns, students, urls } };
+      return { kind: 'ok', data: { tab: 'unknown', unknowns, students, teachers, guardians, urls } };
     }
-    const q = 'select=person_type,display_name,camera,seen_at,confidence&order=seen_at.desc&limit=100'
+
+    const q = 'select=person_type,student_id,person_id,display_name,camera,seen_at,confidence&order=seen_at.desc&limit=100'
       + (filter === 'all' ? '' : `&person_type=eq.${filter}`);
-    const r = await sel('gate_entry_log', q);
-    return r.kind === 'ok' ? { kind: 'ok', data: { tab: 'log', entries: rows(r) } } : { kind: r.kind === 'offline' ? 'offline' : 'error' };
+    const [logRes, labeledRes] = await Promise.all([
+      sel('gate_entry_log', q),
+      sel('gate_unknown_faces', 'select=label_student_id,label_person_id,thumb_path&status=eq.labeled&thumb_path=not.is.null&order=seen_at.desc&limit=300'),
+    ]);
+    if (logRes.kind !== 'ok') return { kind: logRes.kind === 'offline' ? 'offline' : 'error' };
+
+    const entries = rows(logRes);
+    const thumbMap = new Map();
+    for (const row of (labeledRes.kind === 'ok' ? rows(labeledRes) : [])) {
+      if (row.label_student_id && !thumbMap.has('s:' + row.label_student_id)) thumbMap.set('s:' + row.label_student_id, row.thumb_path);
+      if (row.label_person_id && !thumbMap.has('p:' + row.label_person_id)) thumbMap.set('p:' + row.label_person_id, row.thumb_path);
+    }
+    const uniquePaths = [...new Set([...thumbMap.values()])].slice(0, 60);
+    const signedEntries = await Promise.all(uniquePaths.map(async p => [p, await signedThumbUrl(p)]));
+    const urlByPath = new Map(signedEntries);
+    const entryUrls = entries.map(r => {
+      const p = r.student_id ? thumbMap.get('s:' + r.student_id) : (r.person_id ? thumbMap.get('p:' + r.person_id) : null);
+      return p ? (urlByPath.get(p) || '') : '';
+    });
+    return { kind: 'ok', data: { tab: 'log', entries, entryUrls } };
   };
 
   return dataPage({
@@ -105,15 +138,15 @@ export function visitorsPage() {
           let personType = 'teacher';
 
           const nameField = field({
-            label: 'নাম লিখুন',
+            label: 'নাম লিখুন (তালিকায় না থাকলে)',
             value: '',
             autocomplete: 'off',
             maxlength: 80,
           });
 
+          // Class-wise student ID picker
           const classes = [...new Set(d.students.map(s => Number(s.class_level)).filter(Boolean))].sort((a, b) => a - b);
           let selectedClass = classes[0] ?? null;
-
           const clsRow = h('div', { style: 'margin-bottom:8px' });
           const stuSel = h('select', { style: selectStyle, 'aria-label': 'শিক্ষার্থী বেছে নিন' });
           const fillStudents = () => {
@@ -123,10 +156,7 @@ export function visitorsPage() {
               ...list.map(s => {
                 const login = s.profiles?.login_id ? `${s.profiles.login_id} · ` : '';
                 const name = s.profiles?.full_name || `রোল ${bn(s.roll || '')}`;
-                return h('option', {
-                  value: s.id,
-                  text: `${login}রোল ${bn(s.roll || '')} · ${name}`,
-                });
+                return h('option', { value: s.id, text: `${login}রোল ${bn(s.roll || '')} · ${name}` });
               }),
             );
             clsRow.replaceChildren(chipRow('ক্লাস বাছুন', classes.map(c =>
@@ -135,26 +165,33 @@ export function visitorsPage() {
           fillStudents();
           const stuWrap = h('div', { style: 'margin-top:10px', hidden: true }, clsRow, stuSel);
 
+          // Profile ID picker for Teacher / Guardian (optional: if not found, type manual name below)
+          const profSel = h('select', { style: selectStyle, 'aria-label': 'আইডি বেছে নিন' });
+          const profWrap = h('div', { style: 'margin-top:10px', hidden: true }, profSel);
+          const fillProfiles = list => {
+            profSel.replaceChildren(
+              h('option', { value: '', text: 'তালিকা থেকে আইডি বাছুন (না থাকলে নিচে নাম লিখুন)…' }),
+              ...list.map(p => h('option', {
+                value: p.id,
+                'data-name': p.full_name || p.login_id || '',
+                text: `${p.login_id ? p.login_id + ' · ' : ''}${p.full_name || ''}`,
+              })),
+            );
+          };
+
           const roleBox = h('div', { style: 'margin-top:10px' });
           const syncInputs = () => {
             const isStu = personType === 'student';
-            nameField.el.hidden = isStu;
+            const hasProfList = personType === 'teacher' || personType === 'guardian';
             stuWrap.hidden = !isStu;
+            profWrap.hidden = !hasProfList;
+            nameField.el.hidden = isStu;
+            if (personType === 'teacher') fillProfiles(d.teachers);
+            else if (personType === 'guardian') fillProfiles(d.guardians);
             roleBox.replaceChildren(chipRow('ইনি কে?', ROLE_OPTIONS.map(([k, label]) =>
               chip(label, personType === k, () => { personType = k; syncInputs(); }))));
           };
           syncInputs();
-
-          const thumb = d.urls[idx]
-            ? h('img', {
-              src: d.urls[idx],
-              alt: 'মুখের ছবি',
-              style: 'width:88px;height:88px;object-fit:cover;border-radius:16px;border:1.5px solid var(--de-line);flex:0 0 88px;background:var(--de-surface)',
-            })
-            : h('div', {
-              style: 'width:88px;height:88px;border-radius:16px;border:1.5px dashed var(--de-line);background:var(--de-surface);' +
-                'display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;flex:0 0 88px;color:var(--de-muted);font-size:12px',
-            }, icon('user'), h('span', { text: 'ছবি নেই' }));
 
           const saveBtn = h('button', {
             class: 'de-btn de-btn--primary',
@@ -163,18 +200,31 @@ export function visitorsPage() {
             style: 'flex:1',
             onclick: async () => {
               const isStu = personType === 'student';
-              const dName = isStu
-                ? (stuSel.selectedOptions[0]?.textContent || '')
-                : nameField.input.value.trim();
-              if (isStu && !stuSel.value) { toast('একজন শিক্ষার্থী বেছে নিন'); return; }
-              if (!isStu && !dName) { nameField.error('নাম লিখুন'); return; }
+              let dName = '';
+              let profileId = null;
+              let studentId = null;
+              if (isStu) {
+                if (!stuSel.value) { toast('একজন শিক্ষার্থী বেছে নিন'); return; }
+                studentId = stuSel.value;
+                dName = stuSel.selectedOptions[0]?.textContent || '';
+              } else {
+                const pickedProf = (personType === 'teacher' || personType === 'guardian') ? profSel.value : '';
+                if (pickedProf) {
+                  profileId = pickedProf;
+                  dName = profSel.selectedOptions[0]?.getAttribute('data-name') || profSel.selectedOptions[0]?.textContent || '';
+                } else {
+                  dName = nameField.input.value.trim();
+                }
+                if (!dName) { nameField.error('আইডি বাছুন অথবা নাম লিখুন'); return; }
+              }
               saveBtn.disabled = true;
               const res = await rpc('admin_label_unknown_face', {
                 p_unknown_id: u.id,
                 p_action: 'label',
                 p_person_type: personType,
                 p_display_name: dName,
-                p_student_id: isStu ? stuSel.value : null,
+                p_student_id: studentId,
+                p_profile_id: profileId,
               });
               saveBtn.disabled = false;
               if (res.kind === 'ok') { toast('সংরক্ষণ হয়েছে — পরেরবার অটো-চিনবে'); reload(); }
@@ -197,14 +247,15 @@ export function visitorsPage() {
 
           return h('div', { class: 'de-card', style: 'padding:14px;margin-bottom:12px' },
             h('div', { style: 'display:flex;gap:14px;align-items:center' },
-              thumb,
+              thumbBox(d.urls[idx], 88),
               h('div', { style: 'flex:1;min-width:0' },
                 h('div', { class: 'de-row__title', style: 'font-size:16px', text: u.camera || 'Office Gate' }),
                 h('div', { class: 'de-row__sub', style: 'margin-top:3px', text: fmtTime(u.seen_at) }),
                 h('div', { class: 'de-row__sub', style: 'margin-top:4px;opacity:.85', text: 'হাজিরা শুধু শিক্ষার্থী ও শিক্ষকের চালু থাকবে।' }))),
             roleBox,
-            h('div', { style: 'margin-top:10px' }, nameField.el),
             stuWrap,
+            profWrap,
+            h('div', { style: 'margin-top:10px' }, nameField.el),
             h('div', { style: 'display:flex;gap:10px;margin-top:14px;align-items:center' }, saveBtn, ignoreBtn));
         });
         return h('div', { class: 'tc-page' }, tabs, ...cards);
@@ -219,12 +270,13 @@ export function visitorsPage() {
       return h('div', { class: 'tc-page' }, tabs, filters,
         h('div', { class: 'de-card' },
           h('ul', { class: 'tc-list' },
-            ...d.entries.map(r => h('li', {},
-              h('div', { class: 'de-row more-row' },
+            ...d.entries.map((r, i) => h('li', {},
+              h('div', { class: 'de-row more-row', style: 'gap:12px;align-items:center' },
+                thumbBox(d.entryUrls[i], 44),
                 h('span', { class: 'de-row__main' },
                   h('span', { class: 'de-row__title', text: r.display_name }),
                   h('span', { class: 'de-row__sub', text: `${TYPE_BN[r.person_type] || r.person_type} · ${r.camera}` })),
-                h('span', { class: 'de-row__sub', text: fmtTime(r.seen_at) })))))));
+                h('span', { class: 'de-row__sub', style: 'white-space:nowrap', text: fmtTime(r.seen_at) })))))));
     },
   });
 }
