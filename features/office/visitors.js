@@ -1,11 +1,13 @@
-// Admin "মুখ চেনা ও সবাই কখন এলো" (Diff Gate v2):
-//   Tab 1: "অচেনা মুখ" — private signed thumbnail + label as student/teacher/guardian/visitor or ignore
+// Admin "মুখ চেনা" (Diff Gate v2):
+//   Tab 1: "অচেনা মুখ" — private signed thumbnail + role chips (অতিথি/অভিভাবক/শিক্ষক/শিক্ষার্থী) + save/ignore
 //   Tab 2: "সবাই কখন এলো" — unified gate_entry_log with role filter chips
 import { h } from '../../ui/dom.js';
 import { chip, chipRow } from '../../ui/chip.js';
+import { field } from '../../ui/field.js';
 import { toast } from '../../ui/toast.js';
 import { dataPage } from '../../ui/datapage.js';
 import { stateCard } from '../../ui/states.js';
+import { icon } from '../../ui/icons.js';
 import { sel, rpc, rows } from '../../core/api.js';
 import { bn, shortDate } from '../../core/bn.js';
 import { CFG } from '../../core/config.js';
@@ -19,6 +21,13 @@ const TYPE_BN = {
   visitor: 'অতিথি',
 };
 
+const ROLE_OPTIONS = [
+  ['teacher', 'শিক্ষক'],
+  ['guardian', 'অভিভাবক'],
+  ['visitor', 'অতিথি'],
+  ['student', 'শিক্ষার্থী'],
+];
+
 const fmtTime = iso => {
   if (!iso) return '';
   try {
@@ -30,21 +39,30 @@ const fmtTime = iso => {
 async function signedThumbUrl(path) {
   if (!path) return '';
   try {
-    const token = session.get()?.access_token || '';
-    const r = await fetch(`${CFG.url}/storage/v1/object/sign/gate-unknowns/${encodeURIComponent(path)}`, {
+    await session.ensureFresh?.();
+    const token = session.token() || '';
+    if (!token) return '';
+    // Keep path slashes intact so Supabase Storage resolves nested paths properly.
+    const cleanPath = String(path).replace(/^\/+/, '').split('/').map(encodeURIComponent).join('/');
+    const r = await fetch(`${CFG.url}/storage/v1/object/sign/gate-unknowns/${cleanPath}`, {
       method: 'POST',
       headers: {
         apikey: CFG.key,
         Authorization: `Bearer ${token}`,
         'Content-Type': 'application/json',
       },
-      body: JSON.stringify({ expiresIn: 300 }),
+      body: JSON.stringify({ expiresIn: 600 }),
     });
     if (!r.ok) return '';
     const d = await r.json();
-    return d.signedURL ? `${CFG.url}/storage/v1${d.signedURL}` : '';
+    const signed = d.signedURL || d.signedUrl || '';
+    if (!signed) return '';
+    return `${CFG.url}/storage/v1${signed.startsWith('/') ? signed : '/' + signed}`;
   } catch { return ''; }
 }
+
+const selectStyle = 'width:100%;box-sizing:border-box;min-height:46px;padding:10px 12px;border-radius:14px;' +
+  'border:1.5px solid var(--de-line);background:var(--de-surface);color:var(--de-ink);font:inherit;';
 
 export function visitorsPage() {
   let tab = 'unknown';
@@ -84,57 +102,94 @@ export function visitorsPage() {
             stateCard({ kind: 'empty', title: 'কোনো অচেনা মুখ নেই', text: 'অফিস গেটে নতুন কেউ এলে এখানে আসবে।' }));
         }
         const cards = d.unknowns.map((u, idx) => {
-          const typeSel = h('select', { class: 'de-input', style: 'margin-top:6px' },
-            h('option', { value: 'visitor', text: 'অতিথি' }),
-            h('option', { value: 'guardian', text: 'অভিভাবক' }),
-            h('option', { value: 'teacher', text: 'শিক্ষক' }),
-            h('option', { value: 'student', text: 'শিক্ষার্থী' }));
-          const nameInp = h('input', { class: 'de-input', placeholder: 'নাম লিখুন (শিক্ষক/অভিভাবক/অতিথি)', style: 'margin-top:8px' });
-          const stuSel = h('select', { class: 'de-input', style: 'margin-top:8px;display:none' },
+          let personType = 'teacher';
+
+          const nameField = field({
+            label: 'নাম লিখুন',
+            value: '',
+            autocomplete: 'off',
+            maxlength: 80,
+          });
+
+          const stuSel = h('select', { style: selectStyle, 'aria-label': 'শিক্ষার্থী বেছে নিন' },
+            h('option', { value: '', text: 'শিক্ষার্থী বেছে নিন…' }),
             ...d.students.map(s => h('option', {
               value: s.id,
               text: `ক্লাস ${bn(s.class_level)} · ${s.profiles?.full_name || s.roll}`,
             })));
-          typeSel.onchange = () => {
-            const isStu = typeSel.value === 'student';
-            nameInp.style.display = isStu ? 'none' : '';
-            stuSel.style.display = isStu ? '' : 'none';
+          const stuWrap = h('div', { style: 'margin-top:10px', hidden: true }, stuSel);
+
+          const roleBox = h('div', { style: 'margin-top:10px' });
+          const syncInputs = () => {
+            const isStu = personType === 'student';
+            nameField.el.hidden = isStu;
+            stuWrap.hidden = !isStu;
+            roleBox.replaceChildren(chipRow('ইনি কে?', ROLE_OPTIONS.map(([k, label]) =>
+              chip(label, personType === k, () => { personType = k; syncInputs(); }))));
           };
+          syncInputs();
+
+          const thumb = d.urls[idx]
+            ? h('img', {
+              src: d.urls[idx],
+              alt: 'মুখের ছবি',
+              style: 'width:88px;height:88px;object-fit:cover;border-radius:16px;border:1.5px solid var(--de-line);flex:0 0 88px;background:var(--de-surface)',
+            })
+            : h('div', {
+              style: 'width:88px;height:88px;border-radius:16px;border:1.5px dashed var(--de-line);background:var(--de-surface);' +
+                'display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;flex:0 0 88px;color:var(--de-muted);font-size:12px',
+            }, icon('user'), h('span', { text: 'ছবি নেই' }));
+
           const saveBtn = h('button', {
-            class: 'de-btn de-btn--primary', type: 'button', text: 'সংরক্ষণ',
+            class: 'de-btn de-btn--primary',
+            type: 'button',
+            text: 'সংরক্ষণ করুন',
+            style: 'flex:1',
             onclick: async () => {
-              const t = typeSel.value;
-              const isStu = t === 'student';
-              const dName = isStu ? (stuSel.selectedOptions[0]?.textContent || '') : nameInp.value.trim();
-              if (!isStu && !dName) { toast('নাম লিখুন'); return; }
+              const isStu = personType === 'student';
+              const dName = isStu
+                ? (stuSel.selectedOptions[0]?.textContent || '')
+                : nameField.input.value.trim();
+              if (isStu && !stuSel.value) { toast('একজন শিক্ষার্থী বেছে নিন'); return; }
+              if (!isStu && !dName) { nameField.error('নাম লিখুন'); return; }
+              saveBtn.disabled = true;
               const res = await rpc('admin_label_unknown_face', {
                 p_unknown_id: u.id,
                 p_action: 'label',
-                p_person_type: t,
+                p_person_type: personType,
                 p_display_name: dName,
                 p_student_id: isStu ? stuSel.value : null,
               });
+              saveBtn.disabled = false;
               if (res.kind === 'ok') { toast('সংরক্ষণ হয়েছে — পরেরবার অটো-চিনবে'); reload(); }
-              else toast('সংরক্ষণ হয়নি');
+              else toast('সংরক্ষণ হয়নি, আবার চেষ্টা করুন');
             },
           });
+
           const ignoreBtn = h('button', {
-            class: 'de-btn', type: 'button', text: 'বাদ দিন',
+            class: 'de-btn de-btn--secondary',
+            type: 'button',
+            text: 'বাদ দিন',
+            style: 'flex:0 0 auto;min-width:96px',
             onclick: async () => {
+              ignoreBtn.disabled = true;
               const res = await rpc('admin_label_unknown_face', { p_unknown_id: u.id, p_action: 'ignore' });
+              ignoreBtn.disabled = false;
               if (res.kind === 'ok') reload(); else toast('বাদ দেওয়া যায়নি');
             },
           });
-          const thumb = d.urls[idx]
-            ? h('img', { src: d.urls[idx], alt: 'face', style: 'width:72px;height:72px;object-fit:cover;border-radius:10px' })
-            : h('div', { style: 'width:72px;height:72px;border-radius:10px;background:#eee;display:flex;align-items:center;justify-content:center;font-size:12px', text: 'ছবি নেই' });
-          return h('div', { class: 'de-card', style: 'padding:12px;margin-bottom:10px' },
-            h('div', { style: 'display:flex;gap:12px;align-items:center' }, thumb,
-              h('div', { style: 'flex:1' },
-                h('div', { class: 'de-row__sub', text: `${u.camera} · ${fmtTime(u.seen_at)}` }),
-                typeSel)),
-            nameInp, stuSel,
-            h('div', { style: 'display:flex;gap:8px;margin-top:8px' }, saveBtn, ignoreBtn));
+
+          return h('div', { class: 'de-card', style: 'padding:14px;margin-bottom:12px' },
+            h('div', { style: 'display:flex;gap:14px;align-items:center' },
+              thumb,
+              h('div', { style: 'flex:1;min-width:0' },
+                h('div', { class: 'de-row__title', style: 'font-size:16px', text: u.camera || 'Office Gate' }),
+                h('div', { class: 'de-row__sub', style: 'margin-top:3px', text: fmtTime(u.seen_at) }),
+                h('div', { class: 'de-row__sub', style: 'margin-top:4px;opacity:.85', text: 'হাজিরা শুধু শিক্ষার্থী ও শিক্ষকের চালু থাকবে।' }))),
+            roleBox,
+            h('div', { style: 'margin-top:10px' }, nameField.el),
+            stuWrap,
+            h('div', { style: 'display:flex;gap:10px;margin-top:14px;align-items:center' }, saveBtn, ignoreBtn));
         });
         return h('div', { class: 'tc-page' }, tabs, ...cards);
       }
