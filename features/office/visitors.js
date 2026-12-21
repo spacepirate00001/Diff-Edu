@@ -72,7 +72,7 @@ export function visitorsPage() {
     if (tab === 'unknown') {
       const [uRes, sRes] = await Promise.all([
         sel('gate_unknown_faces', 'select=id,camera,seen_at,thumb_path&status=eq.pending&order=seen_at.desc&limit=30'),
-        sel('students', 'select=id,roll,class_level,profiles(full_name)&active=is.true&order=class_level,roll'),
+        sel('students', 'select=id,roll,class_level,profiles(full_name,login_id)&active=is.true&order=class_level,roll'),
       ]);
       if (uRes.kind !== 'ok') return { kind: uRes.kind === 'offline' ? 'offline' : 'error' };
       const unknowns = rows(uRes);
@@ -111,13 +111,29 @@ export function visitorsPage() {
             maxlength: 80,
           });
 
-          const stuSel = h('select', { style: selectStyle, 'aria-label': 'শিক্ষার্থী বেছে নিন' },
-            h('option', { value: '', text: 'শিক্ষার্থী বেছে নিন…' }),
-            ...d.students.map(s => h('option', {
-              value: s.id,
-              text: `ক্লাস ${bn(s.class_level)} · ${s.profiles?.full_name || s.roll}`,
-            })));
-          const stuWrap = h('div', { style: 'margin-top:10px', hidden: true }, stuSel);
+          const classes = [...new Set(d.students.map(s => Number(s.class_level)).filter(Boolean))].sort((a, b) => a - b);
+          let selectedClass = classes[0] ?? null;
+
+          const clsRow = h('div', { style: 'margin-bottom:8px' });
+          const stuSel = h('select', { style: selectStyle, 'aria-label': 'শিক্ষার্থী বেছে নিন' });
+          const fillStudents = () => {
+            const list = selectedClass == null ? d.students : d.students.filter(s => Number(s.class_level) === selectedClass);
+            stuSel.replaceChildren(
+              h('option', { value: '', text: list.length ? 'শিক্ষার্থীর আইডি ও নাম বেছে নিন…' : 'এই ক্লাসে কোনো শিক্ষার্থী নেই' }),
+              ...list.map(s => {
+                const login = s.profiles?.login_id ? `${s.profiles.login_id} · ` : '';
+                const name = s.profiles?.full_name || `রোল ${bn(s.roll || '')}`;
+                return h('option', {
+                  value: s.id,
+                  text: `${login}রোল ${bn(s.roll || '')} · ${name}`,
+                });
+              }),
+            );
+            clsRow.replaceChildren(chipRow('ক্লাস বাছুন', classes.map(c =>
+              chip(`ক্লাস ${bn(c)}`, selectedClass === c, () => { selectedClass = c; fillStudents(); }))));
+          };
+          fillStudents();
+          const stuWrap = h('div', { style: 'margin-top:10px', hidden: true }, clsRow, stuSel);
 
           const roleBox = h('div', { style: 'margin-top:10px' });
           const syncInputs = () => {
