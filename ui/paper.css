@@ -71,7 +71,7 @@ body::after {
    Only the notch mask still follows --p (paint only, a small strip). */
 @supports (width: 1cqw) {
   .de-bottomnav { container-type: inline-size; }
-  .de-bottomnav__knob { left: 10px; transform: translateX(calc((100cqw - 20px) * var(--p))); }
+  .de-bottomnav__knob { left: 10px; transform: translateX(calc(100cqw * var(--p))); }
 }
 @media (prefers-reduced-motion: no-preference) {
   .de-bottomnav.is-moving { transition: --p var(--de-dur-slow) cubic-bezier(.34, 1.45, .5, 1); }

@@ -44,7 +44,12 @@ function edit(p, reload) {
   if (s0) drawCls();
   const save = h('button', { class: 'de-btn de-btn--primary', type: 'button', text: 'সংরক্ষণ' });
   const reset = h('button', { class: 'de-btn de-btn--secondary', type: 'button', text: 'নতুন পিন দিন' });
-  const sheet = openSheet({ title: p.full_name, content: h('div', { class: 'sheet-col' }, h('p', { class: 'de-row__sub', text: personSub(p) }), name.el, phone.el, roll?.el, s0 ? clsBox : null, save, reset) });
+  const newLogin = field({ label: 'নতুন লগইন আইডি (বদলাতে চাইলে)', value: '', autocomplete: 'off', maxlength: 20 });
+  const loginPin = field({ label: 'নতুন/বর্তমান পিন (৪–৬ সংখ্যা)', value: '', inputmode: 'numeric', maxlength: 6 });
+  const chIdBtn = h('button', { class: 'de-btn de-btn--secondary', type: 'button', text: 'ইউজার আইডি ও পিন বদলান' });
+  const sheet = openSheet({ title: p.full_name, content: h('div', { class: 'sheet-col' }, h('p', { class: 'de-row__sub', text: personSub(p) }), name.el, phone.el, roll?.el, s0 ? clsBox : null, save, reset,
+    h('hr', { style: 'border:0;border-top:1px solid var(--de-line);margin:6px 0' }),
+    newLogin.el, loginPin.el, chIdBtn) });
   save.addEventListener('click', async () => {
     const v = personPatch(p, { name: name.input.value, phone: phone.input.value, cls, roll: roll?.input.value });
     name.error(v.errors.name || ''); phone.error(v.errors.phone || ''); roll?.error(v.errors.roll || ''); if (!v.ok) return;
@@ -65,6 +70,18 @@ function edit(p, reload) {
     reset.disabled = false;
     if (r.kind !== 'ok') return toast(r.kind === 'offline' ? 'নেট নেই। নেট এলে আবার চেষ্টা করুন।' : 'পিন বদলানো যায়নি, আবার চেষ্টা করুন।');
     sheet.close(); showPin(p, pin);
+  });
+  chIdBtn.addEventListener('click', async () => {
+    const idVal = newLogin.input.value.trim().toLowerCase().replace(/[^a-z0-9]/g, '');
+    const pinVal = digitsOf(loginPin.input.value);
+    newLogin.error(/^[a-z0-9]{2,20}$/.test(idVal) ? '' : '২–২০ অক্ষর/সংখ্যা দিন (ইংরেজি ছোট হাতের)');
+    loginPin.error(/^\d{4,6}$/.test(pinVal) ? '' : '৪–৬ সংখ্যার পিন দিন');
+    if (!/^[a-z0-9]{2,20}$/.test(idVal) || !/^\d{4,6}$/.test(pinVal)) return;
+    chIdBtn.disabled = true;
+    const r = await fn('admin-users', { action: 'change_login_id', user_id: p.id, new_login_id: idVal, pin: pinVal }, true);
+    chIdBtn.disabled = false;
+    if (r.kind !== 'ok') return toast(r.kind === 'offline' ? 'নেট নেই। নেট এলে আবার চেষ্টা করুন।' : 'আইডি বদলানো যায়নি (অন্য কারও একই আইডি হতে পারে)।');
+    sheet.close(); toast(`আইডি বদলে গেছে: ${idVal}`); reload();
   });
 }
 function showPin(p, pin) {
