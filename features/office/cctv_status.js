@@ -22,8 +22,9 @@ export function cctvStatusPage() {
       text: 'কোচিং PC চালু থাকলে প্রতি ১ মিনিটে এখানে লাইভ অবস্থা দেখাবে।',
     }),
     draw: (d, reload) => {
-      const ageSec = Math.max(0, Math.round((Date.now() - new Date(d.updated_at).getTime()) / 1000));
-      const online = ageSec < 180;
+      const ms = d.updated_at ? new Date(d.updated_at).getTime() : NaN;
+      const ageSec = Number.isFinite(ms) ? Math.max(0, Math.round((Date.now() - ms) / 1000)) : null;
+      const online = ageSec !== null && ageSec < 180;
       const cams = Object.entries(d.cameras_json || {});
 
       const badge = (ok, yesTxt, noTxt) => h('span', {
@@ -43,19 +44,20 @@ export function cctvStatusPage() {
         h('div', { style: 'display:flex;justify-content:space-between;align-items:center;margin-bottom:6px' },
           h('b', { text: 'কোচিং PC (DESKTOP-88QS15L)' }),
           badge(online, 'অনলাইন ✅', 'অফলাইন ⚠️')),
-        h('div', { class: 'de-row__sub', text: `শেষ আপডেট: ${bn(ageSec)} সেকেন্ড আগে` }),
+        h('div', { class: 'de-row__sub', text: ageSec !== null ? `শেষ আপডেট: ${bn(ageSec)} সেকেন্ড আগে` : 'শেষ আপডেট: অজানা' }),
         h('div', { class: 'de-row__sub', text: `RAM: ${bn(Math.round(d.rss_mb || 0))} MB · ঘড়ি সিঙ্ক: ${d.clock_synced ? 'ঠিক আছে' : 'সমস্যা'}` }),
         h('div', { class: 'de-row__sub', text: `লোকাল নেট (LAN): ${d.lan_ok ? 'চালু' : 'বন্ধ'} · Outbox বাকি: ${bn(d.outbox_pending || 0)} · বাদ: ${bn(d.outbox_rejected || 0)}` }));
 
       const camList = h('div', { class: 'de-card' },
         h('ul', { class: 'tc-list' },
           ...cams.map(([name, age]) => {
-            const up = age !== null && age !== undefined && Number(age) < 60;
+            const safeAge = age !== null && age !== undefined && Number.isFinite(Number(age)) ? Math.max(0, Number(age)) : null;
+            const up = safeAge !== null && safeAge < 60;
             return h('li', {},
               h('div', { class: 'de-row more-row' },
                 h('span', { class: 'de-row__main' },
                   h('span', { class: 'de-row__title', text: name }),
-                  h('span', { class: 'de-row__sub', text: up ? `ফ্রেম বয়স: ${bn(age)} সেকেন্ড` : 'সিগন্যাল নেই' })),
+                  h('span', { class: 'de-row__sub', text: up ? `ফ্রেম বয়স: ${bn(Math.round(safeAge))} সেকেন্ড` : 'সিগন্যাল নেই' })),
                 badge(up, 'চালু ✅', 'বন্ধ ❌')));
           })));
 
