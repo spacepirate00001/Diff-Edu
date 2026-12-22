@@ -94,6 +94,7 @@ export async function loadNotices() {
   return r.kind === 'ok' ? ok(rows(r)) : fail(r);
 }
 export { sendNotice };
+export async function updateNotice(id, patch) { const r = await request('PATCH', `/rest/v1/notices?id=eq.${id}`, patch, { prefer: 'return=minimal' }); return stateOf(r); }
 export async function setArchived(id, archived) { const c = archiveCall(id, archived), r = await rpc(c.name, c.args); return stateOf(r); }
 export async function deleteNotice(id) { const c = deleteCall(id), r = await rpc(c.name, c.args); return stateOf(r); }
 export { uuid };

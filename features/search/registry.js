@@ -56,7 +56,7 @@ const R = [
   ['t_cctv', 'CCTV যাচাই', 'ক্যামেরা সিসিটিভি cctv', 'teacher,admin', 'class', 7, 'classroom_face'],
   ['t_marks', 'নম্বর এন্ট্রি', 'নম্বর marks', 'teacher', 'more', 5, 'reports'],
   ['t_cards', 'রিপোর্ট কার্ড', 'রেজাল্ট report card', 'teacher', 'more', 5, 'reports'],
-  ['t_routine', 'রুটিন', 'সময়সূচি routine', 'teacher', 'more', 5, null],
+  ['t_routine', 'পরীক্ষার রুটিন', 'পরীক্ষার রুটিন সময়সূচি exam routine', 'teacher', 'more', 5, null],
   ['t_plans', 'পরিকল্পনা', 'প্ল্যান plan', 'teacher', 'more', 5, null],
   ['t_qupload', 'প্রশ্ন জমা', 'আপলোড বইয়ের পাতা পিডিএফ ছবি upload source', 'teacher', 'more', 5, null],
   ['t_qapprove', 'প্রশ্ন অনুমোদন', 'এআই প্রশ্ন দেখুন হ্যাঁ না approve', 'teacher', 'more', 5, null],
@@ -90,7 +90,7 @@ const R = [
   ['a_honor', 'সম্মানী', 'বেতন honorarium', 'admin', 'office', 6, null],
   ['a_admissions', 'ভর্তির খোঁজ', 'ভর্তি admission আবেদন ফোন', 'admin', 'office', 6, null],
   ['a_notices', 'নোটিশ', 'নোটিশ notice ঘোষণা আর্কাইভ', 'admin', 'office', 6, 'notices'],
-  ['a_exams', 'পরীক্ষা', 'পরীক্ষা exam', 'admin', 'more', 6, null],
+  ['a_exams', 'পরীক্ষার রুটিন', 'পরীক্ষা রুটিন exam routine', 'admin', 'more', 6, null],
   ['a_reports', 'রিপোর্ট কার্ড', 'রেজাল্ট report card', 'admin', 'more', 6, 'reports'],
   ['a_people', 'শিক্ষার্থী ও মানুষ', 'ছাত্র শিক্ষক people', 'admin', 'more', 6, null],
   ['a_control', 'নিয়ন্ত্রণ', 'সেটিং control নিয়ম', 'admin', 'more', 6, null],
@@ -118,9 +118,9 @@ export const LIVE_ROUTES = {
   t_attend: ['/class/attend', 'check'], t_today_att: ['/class', 'clock'], t_rate: ['/class/rate', 'star'], t_homework: ['/class/homework', 'book'], t_find: ['/class/students', 'search'], t_everyone: ['/class/all', 'people'], a_everyone: ['/office/all', 'people'],
   t_chat: ['/contact/guardians', 'chat'], t_doubts: ['/contact/doubts', 'help'], t_notice: ['/contact/notice', 'bell'], t_auto: ['/more/automation', 'info'], t_me: ['/more/me', 'user'],
   // the teacher's exam work (step 5)
-  t_marks: ['/more/marks', 'exam'], t_cards: ['/more/cards', 'file'], t_qupload: ['/more/upload', 'up'], t_qapprove: ['/more/approve', 'check'], t_qbank: ['/more/qbank', 'book'], t_paper: ['/more/paper', 'file'],
+  t_marks: ['/more/marks', 'exam'], t_cards: ['/more/cards', 'file'], t_routine: ['/more/exam-routine', 'clock'], t_qupload: ['/more/upload', 'up'], t_qapprove: ['/more/approve', 'check'], t_qbank: ['/more/qbank', 'book'], t_paper: ['/more/paper', 'file'],
   // step 6: the admin's office and the teacher's honorarium
-  a_fees: ['/office/fees', 'coin'], a_honor: ['/office/honorarium', 'coin'], a_admissions: ['/office/admissions', 'people'], a_accounts: ['/office/family', 'people'], a_feedback: ['/office/feedback', 'chat'], a_profiles: ['/office/people', 'people'], a_routine: ['/office/routine', 'clock'], a_corr: ['/office/corrections', 'phone'], a_notices: ['/office/notices', 'bell'], t_honor: ['/more/honorarium', 'coin'],
+  a_fees: ['/office/fees', 'coin'], a_honor: ['/office/honorarium', 'coin'], a_admissions: ['/office/admissions', 'people'], a_accounts: ['/office/family', 'people'], a_feedback: ['/office/feedback', 'chat'], a_profiles: ['/office/people', 'people'], a_routine: ['/office/routine', 'clock'], a_corr: ['/office/corrections', 'phone'], a_notices: ['/office/notices', 'bell'], a_exams: ['/office/exam-routine', 'exam'], t_honor: ['/more/honorarium', 'coin'],
   // the student's (step 3)
   s_homework: ['/learn/homework', 'book'], s_syllabus: ['/learn/syllabus', 'book'], s_videos: ['/learn/materials?kind=video', 'play'], s_materials: ['/learn/materials', 'file'],
   s_mistakes: ['/learn/mistakes', 'check'], s_quiz: ['/learn/quiz', 'trophy'], s_practice: ['/learn/practice', 'book'], s_exams: ['/learn/exams', 'exam'], s_results: ['/learn/results', 'chart'], s_revision: ['/learn/revision', 'clock'],

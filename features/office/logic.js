@@ -195,6 +195,24 @@ export function personPatch(p, f) {
 }
 export const pinResetCall = (login, pin) => ({ action: 'reset_pin', login_id: loginOf(login), pin });
 export const pinResetText = (p, pin) => ['ডিফ এডু', '', `${p.full_name}-এর নতুন পিন`, `লগইন আইডি: ${p.login_id}`, `পিন: ${pin}`, '', 'ঢুকে নিজের পছন্দের পিন বানিয়ে নিন।'].join('\n');
+export function validateNewTeacher({ name, login, pin, phone }) {
+  const errors = {}, n = String(name || '').trim(), l = loginOf(login), p = digitsOf(pin, 6), ph = digitsOf(phone, 11);
+  if (!n) errors.name = 'নাম লিখুন।';
+  if (!LOGIN_OK.test(l)) errors.login = 'ইংরেজি ছোট অক্ষর বা সংখ্যা, ২ থেকে ২০টি। যেমন t05';
+  if (!PIN_OK.test(p)) errors.pin = 'পিন হবে ৪ থেকে ৬ সংখ্যার।';
+  if (ph && !PHONE_OK.test(ph)) errors.phone = 'নম্বর ০১৩ থেকে ০১৯ দিয়ে শুরু, মোট ১১ সংখ্যা।';
+  return { ok: !Object.keys(errors).length, errors, value: { action: 'create', role: 'teacher', full_name: n, login_id: l, pin: p, ...(ph ? { phone: ph } : {}) } };
+}
+export const newTeacherText = (name, login, pin) => ['ডিফ এডু', '', `${name} (শিক্ষক)`, `লগইন আইডি: ${login}`, `পিন: ${pin}`, '', 'ঢুকে নিজের পছন্দের পিন বানিয়ে নিন।'].join('\n');
+export function adminUsersError(res) {
+  const msg = String(res?.data?.error || res?.data?.message || '');
+  if (res?.kind === 'offline') return 'নেট নেই। নেট এলে আবার চেষ্টা করুন।';
+  if (res?.status === 403 || /admin only/i.test(msg)) return 'শুধু অ্যাডমিন এটি করতে পারেন।';
+  if (/already exists|duplicate|unique/i.test(msg)) return 'এই লগইন আইডি আগে থেকেই আছে, অন্যটা দিন।';
+  if (/not found/i.test(msg)) return 'ব্যবহারকারীকে পাওয়া যায়নি।';
+  if (/PIN/i.test(msg)) return 'পিন হবে ৪ থেকে ৬ সংখ্যার।';
+  return 'হয়নি' + (msg ? ` (${msg})` : '') + '। আবার চেষ্টা করুন।';
+}
 
 // ---- অনুরোধ ও নম্বর সংশোধন: a teacher says a guardian's number is wrong; the admin sets the right one or turns it down (rpc decide_phone_change) ----
 export const PHONE_RULE = /^01[3-9]\d{8}$/;

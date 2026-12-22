@@ -19,5 +19,6 @@ export async function officePage(segs, ctx, query = {}) {
   if (name === 'notices') return { ...base, title: 'নোটিশ', result: (await import('./notices.js')).noticesPage(ctx) };
   if (name === 'visitors') return { ...base, title: 'মুখ চেনা', result: (await import('./visitors.js')).visitorsPage(ctx) };
   if (name === 'cctv-status') return { ...base, title: 'CCTV স্ট্যাটাস', result: (await import('./cctv_status.js')).cctvStatusPage(ctx) };
+  if (name === 'exam-routine') return { ...base, title: 'পরীক্ষার রুটিন', result: (await import('../exams/exam-routine.js')).examRoutinePage(ctx) };
   return null;
 }

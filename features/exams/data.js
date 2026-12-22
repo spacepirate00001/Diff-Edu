@@ -276,3 +276,28 @@ export async function loadCardStatus(levels, weekIso) {
   });
   return { kind: 'ok', data: { week: w, classes } };
 }
+
+// ---- exam routine (admin + teacher) ----
+export async function loadRoutineExams(fromDate) {
+  const e = await sel('exams', `select=id,title,exam_date,class_level,full_marks,subject:subjects(name,name_bn)&exam_date=gte.${fromDate}&order=exam_date,class_level&limit=600`);
+  if (e.kind !== 'ok') return fail(e);
+  const exams = rows(e).map(x => ({ ...x, subject_name: subjectName(x.subject), marked: 0 }));
+  if (!exams.length) return { kind: 'ok', data: [] };
+  const counts = {};
+  for (let i = 0; i < exams.length; i += 100) {
+    const chunk = exams.slice(i, i + 100).map(x => x.id);
+    const m = await sel('marks', `select=exam_id&obtained=not.is.null&exam_id=${list(chunk)}&limit=10000`);
+    if (m.kind === 'ok') for (const r of rows(m)) counts[r.exam_id] = (counts[r.exam_id] || 0) + 1;
+  }
+  return { kind: 'ok', data: exams.map(x => ({ ...x, marked: counts[x.id] || 0 })) };
+}
+export async function moveExams(from, to, classes = null) {
+  const r = await rpc('admin_move_exams', { p_from: from, p_to: to, p_classes: classes });
+  return r.kind === 'ok' ? { kind: 'ok', data: Number(r.data) || 0 } : r;
+}
+export async function updateExam({ id, date, title, full_marks, subject }) {
+  return rpc('admin_update_exam', { p_id: id, p_date: date, p_title: title, p_full: full_marks, p_subject: subject });
+}
+export async function deleteExam(id, force = false) {
+  return rpc('admin_delete_exam', { p_id: id, p_force: !!force });
+}

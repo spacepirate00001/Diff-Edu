@@ -17,5 +17,6 @@ export async function examsPage(segs, ctx, query = {}) {
     return { ...base, title: 'প্রশ্নপত্র', result: G.paperViewPage(ctx, arg) };
   }
   if (name === 'cards') return { ...base, title: 'রিপোর্ট কার্ড', result: (await import('./cards.js')).cardsPage(ctx) };
+  if (name === 'exam-routine') return { ...base, title: 'পরীক্ষার রুটিন', result: (await import('./exam-routine.js')).examRoutinePage(ctx) };
   return null;
 }

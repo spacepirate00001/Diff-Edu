@@ -54,7 +54,8 @@ export function createExamData({ p, now, mem }) {
     exams: none ? [] : [
       { id: 'e1', title: 'ইউনিট টেস্ট', class_level: 6, exam_date: day(0), full_marks: 50, subject_id: 'sb6m', created_at: new Date(now() - 3e6).toISOString() },
       { id: 'e2', title: 'মাসিক পরীক্ষা', class_level: 6, exam_date: day(-2), full_marks: 100, subject_id: 'sb6e', created_at: new Date(now() - 2e8).toISOString() },
-      { id: 'e3', title: 'মডেল টেস্ট ১', class_level: 7, exam_date: day(-9), full_marks: 100, subject_id: 'sb7m', created_at: new Date(now() - 8e8).toISOString() }],
+      { id: 'e3', title: 'মডেল টেস্ট ১', class_level: 7, exam_date: day(-9), full_marks: 100, subject_id: 'sb7m', created_at: new Date(now() - 8e8).toISOString() },
+      { id: 'e4', title: 'মডেল টেস্ট ২ (বিকাল ৩:৪৫)', class_level: 8, exam_date: day(2), full_marks: 100, subject_id: 'sb8b', created_at: new Date(now() - 1e6).toISOString() }],
     marks: none ? [] : [...ROSTER.filter(s => s.class_level === 6).map((s, i) => ({ exam_id: 'e2', student_id: s.id, obtained: 60 + i * 3 })), ...ROSTER.filter(s => s.class_level === 6).slice(0, 3).map((s, i) => ({ exam_id: 'e1', student_id: s.id, obtained: 30 + i }))],
     sources: none ? [] : [
       { id: 'src1', title: 'ষষ্ঠ শ্রেণি গণিত, অধ্যায় ৩', kind: 'pdf', class_level: 6, subject_id: 'sb6m', status: 'done', parts_total: 2, created_at: new Date(now() - 5e6).toISOString() },
@@ -142,6 +143,36 @@ export function createExamData({ p, now, mem }) {
         return ok({ approved: n, skipped });
       }
       if (name === 'reject_source_items') { const before = ex.items.length; ex.items = ex.items.filter(i => !(body.p_ids || []).includes(i.id)); return ok(before - ex.items.length); }
+      if (name === 'admin_update_exam') {
+        const e = ex.exams.find(x => x.id === body.p_id);
+        if (!e) return ok({ message: 'not found' }, 404);
+        if (!String(body.p_title || '').trim()) return ok({ message: 'title required' }, 400);
+        if (!(Number(body.p_full) >= 1 && Number(body.p_full) <= 1000)) return ok({ message: 'bad full marks' }, 400);
+        e.exam_date = body.p_date; e.title = body.p_title; e.full_marks = Number(body.p_full);
+        const subName = String(body.p_subject || '').trim();
+        if (subName) {
+          let s = SUBJ.find(x => x.class_level === e.class_level && (x.name_bn === subName || x.name === subName));
+          if (!s) { s = { id: 'sb-' + SUBJ.length, class_level: e.class_level, name: subName, name_bn: subName }; SUBJ.push(s); }
+          e.subject_id = s.id;
+        } else e.subject_id = null;
+        return ok(null, 204);
+      }
+      if (name === 'admin_move_exams') {
+        let n = 0;
+        for (const e of ex.exams) {
+          if (e.exam_date === body.p_from && (!body.p_classes || body.p_classes.includes(e.class_level))) {
+            e.exam_date = body.p_to; n++;
+          }
+        }
+        return ok(n);
+      }
+      if (name === 'admin_delete_exam') {
+        const has = ex.marks.filter(m => m.exam_id === body.p_id).length;
+        if (has && !body.p_force) return ok({ message: `has marks: ${has}` }, 400);
+        ex.exams = ex.exams.filter(x => x.id !== body.p_id);
+        ex.marks = ex.marks.filter(m => m.exam_id !== body.p_id);
+        return ok(null, 204);
+      }
       return null;
     },
     upload(path) { ex.uploads.push(path); return ok({ Key: path }); },

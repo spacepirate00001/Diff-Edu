@@ -41,6 +41,24 @@ export function createOfficeData({ p, now, mem }) {
       { id: 'nt1', title: 'শুক্রবার মডেল টেস্ট', body: 'সকাল ৯টায় সবাই সময়মতো আসবে।\nকলম ও প্রবেশপত্র আনবে।', audience: 'all', class_level: null, created_at: new Date(now() - 2 * 3600e3).toISOString(), archived_at: null },
       { id: 'nt2', title: 'বার্ষিক ক্রীড়া', body: 'ক্লাস ৮-এর শিক্ষার্থীদের জন্য।', audience: 'students', class_level: 8, created_at: new Date(now() - 6 * 86400e3).toISOString(), archived_at: null },
       { id: 'nt3', title: 'পুরোনো বিজ্ঞপ্তি', body: 'এটা আর দরকার নেই।', audience: 'guardians', class_level: null, created_at: new Date(now() - 40 * 86400e3).toISOString(), archived_at: new Date(now() - 20 * 86400e3).toISOString() }],
+    unknowns: none ? [] : [
+      { id: 'unk1', camera: 'Office Gate', seen_at: new Date(now() - 1800e3).toISOString(), thumb_path: 'demo-unk1.jpg', status: 'pending' },
+      { id: 'unk2', camera: 'Office Gate', seen_at: new Date(now() - 3600e3).toISOString(), thumb_path: 'demo-unk2.jpg', status: 'pending' }],
+    entryLog: none ? [] : [
+      { id: 1, person_type: 'student', student_id: 's1', person_id: null, display_name: 'তাসনিম আক্তার', camera: 'Office Gate', seen_at: new Date(now() - 900e3).toISOString(), confidence: 0.94 },
+      { id: 2, person_type: 'teacher', student_id: null, person_id: 'gp1', display_name: 'রহিম উদ্দিন', camera: 'Office Gate', seen_at: new Date(now() - 2400e3).toISOString(), confidence: 0.91 },
+      { id: 3, person_type: 'guardian', student_id: null, person_id: 'gp2', display_name: 'রুবিনা বেগম', camera: 'Office Gate', seen_at: new Date(now() - 4200e3).toISOString(), confidence: null },
+      { id: 4, person_type: 'visitor', student_id: null, person_id: 'gp3', display_name: 'ইলেকট্রিশিয়ান', camera: 'Office Gate', seen_at: new Date(now() - 7200e3).toISOString(), confidence: null }],
+    health: none ? [] : [{
+      updated_at: new Date(now() - 25e3).toISOString(),
+      rss_mb: 312.4,
+      clock_synced: true,
+      lan_ok: true,
+      outbox_pending: 0,
+      outbox_rejected: 0,
+      cameras_json: { 'Office Gate': 4, 'Classroom 103': 6, 'Classroom 104': 11, 'Classroom 105': 9, 'Classroom 106': 125, 'Classroom 107': 8 },
+      tasks_json: { 'Diff Gate': 'Running', 'Sync Worker': 'Ready' },
+    }],
   };
   const feeOut = f => { const s = ROSTER.find(x => x.id === f.student_id); return { ...f, student: { class_level: s.class_level, roll: s.roll, profile: { full_name: s.profile.full_name, login_id: s.profile.login_id || 'x' + s.roll, phone: null } } }; };
   const mine = (acc, rows) => (acc.role === 'admin' ? rows : rows.filter(r => r.teacher_id === acc.uid));
@@ -80,8 +98,18 @@ export function createOfficeData({ p, now, mem }) {
         case 'notices': {
           if (acc.role !== 'admin') return null;
           if (method === 'POST') { o.notices.unshift({ id: body.id, title: body.title, body: body.body, audience: body.audience, class_level: body.class_level, created_at: new Date(now()).toISOString(), archived_at: null }); return ok(null, 201); }
+          if (method === 'PATCH') { const n = o.notices.find(x => x.id === eqv(q, 'id')); if (n) Object.assign(n, body); return ok(null, 204); }
           return ok(o.notices);
         }
+        case 'gate_unknown_faces':
+          return acc.role === 'admin' ? ok(o.unknowns.filter(u => !eqv(q, 'status') || u.status === eqv(q, 'status'))) : null;
+        case 'gate_entry_log': {
+          if (acc.role !== 'admin') return null;
+          const pt = eqv(q, 'person_type');
+          return ok(o.entryLog.filter(e => !pt || e.person_type === pt));
+        }
+        case 'gate_health':
+          return acc.role === 'admin' ? ok(o.health) : null;
         default: return null;
       }
     },
@@ -109,6 +137,16 @@ export function createOfficeData({ p, now, mem }) {
       }
       if (name === 'set_notice_archived') { const n = o.notices.find(x => x.id === body.p_id); if (!n) return ok({ message: 'not found' }, 400); n.archived_at = body.p_archived ? new Date(now()).toISOString() : null; return ok(null, 204); }
       if (name === 'delete_archived_notice') { const n = o.notices.find(x => x.id === body.p_id); if (!n || !n.archived_at) return ok({ message: 'not in archive' }, 400); o.notices = o.notices.filter(x => x !== n); return ok(null, 204); }
+      if (name === 'admin_label_unknown_face') {
+        const u = o.unknowns.find(x => x.id === body.p_unknown_id);
+        if (!u) return ok({ message: 'unknown face not found' }, 404);
+        if (body.p_action === 'ignore') { u.status = 'ignored'; return ok({ status: 'ignored' }); }
+        u.status = 'labeled';
+        u.label_type = body.p_person_type || 'visitor';
+        u.label_student_id = body.p_student_id || null;
+        o.entryLog.unshift({ id: o.entryLog.length + 10, person_type: u.label_type, student_id: u.label_student_id, person_id: null, display_name: body.p_display_name || 'অজ্ঞাত', camera: u.camera, seen_at: u.seen_at, confidence: null });
+        return ok({ status: 'labeled' });
+      }
       return null;
     },
   };

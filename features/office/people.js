@@ -11,7 +11,7 @@ import { icon } from '../../ui/icons.js';
 import { sel, request, fn, rows } from '../../core/api.js';
 import { store } from '../../core/store.js';
 import { bn } from '../../core/bn.js';
-import { LEVELS, PEOPLE_ROLES, filterPeople, personSub, personPatch, pinResetCall, pinResetText, newPin, digitsOf } from './logic.js';
+import { LEVELS, PEOPLE_ROLES, filterPeople, personSub, personPatch, pinResetCall, pinResetText, newPin, loginOf, digitsOf, validateNewTeacher, newTeacherText, adminUsersError } from './logic.js';
 
 const load = async () => {
   const r = await sel('profiles', 'select=id,full_name,login_id,role,phone,students(id,class_level,roll,active)&role=in.(student,guardian,teacher)&order=full_name&limit=2000');
@@ -22,6 +22,7 @@ export function peoplePage() {
   return dataPage({
     key: 'office.people', load, isEmpty: () => false,
     draw: (d, reload) => {
+      const addTeacher = h('button', { class: 'de-btn de-btn--secondary', type: 'button', onclick: () => newTeacherSheet(reload) }, icon('plus'), 'নতুন শিক্ষক যোগ');
       const search = field({ label: 'নাম, আইডি বা মোবাইল', value: q, autocomplete: 'off' }), box = h('div');
       const list = () => {
         const shown = filterPeople(d, { q, role }).slice(0, 80);
@@ -32,8 +33,31 @@ export function peoplePage() {
       search.input.addEventListener('input', () => { q = search.input.value; list(); });
       const chips = h('div'), drawChips = () => chips.replaceChildren(chipRow('কারা', [chip('সবাই', !role, () => { role = ''; drawChips(); list(); }), ...PEOPLE_ROLES.map(([k, l]) => chip(l, role === k, () => { role = k; drawChips(); list(); }))]));
       drawChips(); list();
-      return h('div', { class: 'tc-page' }, search.el, chips, box, d.length > 80 ? h('p', { class: 'tc-cap', text: 'প্রথম ৮০ জন দেখানো হচ্ছে, নাম লিখে খুঁজুন।' }) : null);
+      return h('div', { class: 'tc-page' }, addTeacher, search.el, chips, box, d.length > 80 ? h('p', { class: 'tc-cap', text: 'প্রথম ৮০ জন দেখানো হচ্ছে, নাম লিখে খুঁজুন।' }) : null);
     },
+  });
+}
+function newTeacherSheet(reload) {
+  const name = field({ label: 'শিক্ষকের নাম', maxlength: 100 });
+  const login = field({ label: 'লগইন আইডি', maxlength: 20, help: 'ইংরেজি ছোট অক্ষর বা সংখ্যা, যেমন t05', autocomplete: 'off' });
+  const pin = field({ label: 'পিন (৪–৬ সংখ্যা)', inputmode: 'numeric', maxlength: 6, value: newPin(), autocomplete: 'off' });
+  const phone = field({ label: 'মোবাইল (ঐচ্ছিক)', inputmode: 'tel', maxlength: 11 });
+  login.input.addEventListener('input', () => { const v = loginOf(login.input.value); if (v !== login.input.value) login.input.value = v; });
+  for (const f of [pin, phone]) f.input.addEventListener('input', () => { const v = digitsOf(f.input.value, f.input.maxLength); if (v !== f.input.value) f.input.value = v; });
+  const go = h('button', { class: 'de-btn de-btn--primary', type: 'button', text: 'শিক্ষক যোগ করুন' });
+  const sheet = openSheet({ title: 'নতুন শিক্ষক যোগ', content: h('div', { class: 'sheet-col' }, name.el, login.el, pin.el, phone.el, go) });
+  go.addEventListener('click', async () => {
+    const v = validateNewTeacher({ name: name.input.value, login: login.input.value, pin: pin.input.value, phone: phone.input.value });
+    name.error(v.errors.name || ''); login.error(v.errors.login || ''); pin.error(v.errors.pin || ''); phone.error(v.errors.phone || '');
+    if (!v.ok) return;
+    go.disabled = true; go.textContent = 'একটু অপেক্ষা…';
+    const r = await fn('admin-users', v.value, true);
+    go.disabled = false; go.textContent = 'শিক্ষক যোগ করুন';
+    if (r.kind !== 'ok') return toast(adminUsersError(r));
+    sheet.close(); reload();
+    const text = newTeacherText(v.value.full_name, v.value.login_id, v.value.pin);
+    openSheet({ title: 'নতুন শিক্ষক তৈরি হয়েছে', content: h('div', { class: 'sheet-col' }, h('p', { class: 'de-row__sub', text: 'এই তথ্য লিখে বা কপি করে দিন। পাতা বন্ধ করলে পিন আর দেখা যাবে না।' }), h('pre', { class: 'tc-pre', text }),
+      h('button', { class: 'de-btn de-btn--primary', type: 'button', text: 'কপি করুন', onclick: async () => { try { await navigator.clipboard.writeText(text); toast('কপি হয়েছে'); } catch { toast('কপি হয়নি, লেখা চেপে ধরে কপি করুন।'); } } })) });
   });
 }
 function edit(p, reload) {
