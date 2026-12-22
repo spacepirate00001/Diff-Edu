@@ -137,6 +137,26 @@ html.booted .boot-fail:not(.show) { display: none; }
 .welcome-line { margin: 0; text-align: center; font: var(--de-caption); color: var(--de-ink-muted); }
 .welcome-body { overflow-y: auto; }
 
+/* ---- login Style #1 (Kushtia Sky & Diffy) ---- */
+.login-v1 { background: var(--v6-page); }
+.login-sky { padding-bottom: 24px; }
+.login-topbar { display: flex; align-items: center; justify-content: space-between; gap: var(--de-s2); position: relative; z-index: 4; }
+.login-back { width: var(--de-touch); height: var(--de-touch); border-radius: 50%; border: 1px solid var(--v6-edge); background: rgba(255, 255, 255, 0.72); color: var(--v6-ink); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
+.login-city { padding: 4px 12px; border-radius: 999px; font: var(--de-caption); font-weight: 700; background: rgba(255, 255, 255, 0.72); color: var(--v6-ink); border: 1px solid var(--v6-edge); }
+:root[data-theme="dark"] .login-back, :root[data-theme="dark"] .login-city { background: rgba(25, 16, 34, 0.65); color: var(--de-ink); border-color: rgba(246, 213, 107, 0.35); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .login-back, :root:not([data-theme="light"]) .login-city { background: rgba(25, 16, 34, 0.65); color: var(--de-ink); border-color: rgba(246, 213, 107, 0.35); } }
+.login-greet { text-align: center; margin-top: var(--de-s2); }
+.login-stage { min-height: 86px; }
+.login-diffy { bottom: 4px; }
+.login-card { position: relative; z-index: 4; margin: -18px var(--de-s4) var(--de-s4); padding: var(--de-s5) var(--de-s4); border-radius: 24px; background: var(--de-surface); border: 1px solid var(--v6-edge); box-shadow: 0 12px 28px rgba(45, 19, 54, 0.10); }
+.login-card__head { text-align: center; margin-bottom: var(--de-s4); }
+.login-card__title { margin: 0; font: var(--de-title); color: var(--de-ink); }
+.login-card__sub { margin: 4px 0 0; font: var(--de-caption); color: var(--de-ink-muted); }
+.login-pin-card { padding: var(--de-s3); border-radius: 18px; }
+.login-submit { width: 100%; min-height: 52px; font-weight: 700; }
+.login-forgot { align-self: center; color: var(--de-brand); font-weight: 600; }
+.login-tagline { margin: 0 0 calc(var(--de-s6) + env(safe-area-inset-bottom)); text-align: center; font: var(--de-caption); font-style: italic; color: var(--de-ink-muted); }
+
 /* ---- sheets and dialogs ---- */
 .sheet-col { display: flex; flex-direction: column; gap: var(--de-s3); }
 .sheet-text { margin: 0; font: var(--de-body); color: var(--de-ink); }
