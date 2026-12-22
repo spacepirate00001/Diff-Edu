@@ -9,7 +9,7 @@ import { dataPage } from '../../ui/datapage.js';
 import { stateCard } from '../../ui/states.js';
 import { icon } from '../../ui/icons.js';
 import { sel, rpc, rows } from '../../core/api.js';
-import { bn, shortDate } from '../../core/bn.js';
+import { bn, shortDate, dhakaParts } from '../../core/bn.js';
 import { CFG } from '../../core/config.js';
 import { session } from '../../core/session.js';
 
@@ -31,8 +31,10 @@ const ROLE_OPTIONS = [
 const fmtTime = iso => {
   if (!iso) return '';
   try {
-    const d = new Date(iso);
-    return `${shortDate(iso)} · ${bn(String(d.getHours()).padStart(2, '0'))}:${bn(String(d.getMinutes()).padStart(2, '0'))}`;
+    const p = dhakaParts(iso);
+    const h12 = p.hh % 12 || 12;
+    const ampm = p.hh < 12 ? 'AM' : 'PM';
+    return `${shortDate(iso)} · ${bn(h12)}:${bn(String(p.mm).padStart(2, '0'))} ${ampm}`;
   } catch { return String(iso); }
 };
 
@@ -67,10 +69,10 @@ const thumbBox = (url, size = 88) => url
   ? h('img', {
     src: url,
     alt: 'মুখের ছবি',
-    style: `width:${size}px;height:${size}px;object-fit:cover;border-radius:${Math.round(size * 0.18)}px;border:1.5px solid var(--de-line);flex:0 0 ${size}px;background:var(--de-surface)`,
+    style: `width:${size}px;height:${size}px;min-width:${size}px;max-width:${size}px;min-height:${size}px;max-height:${size}px;object-fit:cover;border-radius:${Math.round(size * 0.18)}px;border:1.5px solid var(--de-line);flex:0 0 ${size}px;background:var(--de-surface)`,
   })
   : h('div', {
-    style: `width:${size}px;height:${size}px;border-radius:${Math.round(size * 0.18)}px;border:1.5px dashed var(--de-line);background:var(--de-surface);` +
+    style: `width:${size}px;height:${size}px;min-width:${size}px;max-width:${size}px;border-radius:${Math.round(size * 0.18)}px;border:1.5px dashed var(--de-line);background:var(--de-surface);` +
       `display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;flex:0 0 ${size}px;color:var(--de-muted);font-size:${size < 60 ? 10 : 12}px`,
   }, icon('user'), size >= 60 ? h('span', { text: 'ছবি নেই' }) : null);
 
@@ -82,7 +84,7 @@ export function visitorsPage() {
     if (tab === 'unknown') {
       const [uRes, sRes, pRes] = await Promise.all([
         sel('gate_unknown_faces', 'select=id,camera,seen_at,thumb_path&status=eq.pending&order=seen_at.desc&limit=30'),
-        sel('students', 'select=id,roll,class_level,profiles(full_name,login_id)&active=is.true&order=class_level,roll'),
+        sel('students', 'select=id,roll,class_level,profile:profiles!students_profile_id_fkey(full_name,login_id)&active=is.true&order=class_level,roll&limit=3000'),
         sel('profiles', 'select=id,role,full_name,login_id&role=in.(teacher,guardian)&order=full_name&limit=1000'),
       ]);
       if (uRes.kind !== 'ok') return { kind: uRes.kind === 'offline' ? 'offline' : 'error' };
@@ -95,7 +97,7 @@ export function visitorsPage() {
       return { kind: 'ok', data: { tab: 'unknown', unknowns, students, teachers, guardians, urls } };
     }
 
-    const q = 'select=person_type,student_id,person_id,display_name,camera,seen_at,confidence&order=seen_at.desc&limit=100'
+    const q = 'select=person_type,student_id,person_id,display_name,camera,seen_at,confidence,thumb_path&order=seen_at.desc&limit=100'
       + (filter === 'all' ? '' : `&person_type=eq.${filter}`);
     const [logRes, labeledRes] = await Promise.all([
       sel('gate_entry_log', q),
@@ -109,13 +111,15 @@ export function visitorsPage() {
       if (row.label_student_id && !thumbMap.has('s:' + row.label_student_id)) thumbMap.set('s:' + row.label_student_id, row.thumb_path);
       if (row.label_person_id && !thumbMap.has('p:' + row.label_person_id)) thumbMap.set('p:' + row.label_person_id, row.thumb_path);
     }
-    const uniquePaths = [...new Set([...thumbMap.values()])].slice(0, 60);
+    const resolvedPaths = entries.map(r =>
+      r.thumb_path
+      || (r.student_id ? thumbMap.get('s:' + r.student_id) : (r.person_id ? thumbMap.get('p:' + r.person_id) : null))
+      || null
+    );
+    const uniquePaths = [...new Set(resolvedPaths.filter(Boolean))].slice(0, 80);
     const signedEntries = await Promise.all(uniquePaths.map(async p => [p, await signedThumbUrl(p)]));
     const urlByPath = new Map(signedEntries);
-    const entryUrls = entries.map(r => {
-      const p = r.student_id ? thumbMap.get('s:' + r.student_id) : (r.person_id ? thumbMap.get('p:' + r.person_id) : null);
-      return p ? (urlByPath.get(p) || '') : '';
-    });
+    const entryUrls = resolvedPaths.map(p => (p ? (urlByPath.get(p) || '') : ''));
     return { kind: 'ok', data: { tab: 'log', entries, entryUrls } };
   };
 
@@ -154,8 +158,9 @@ export function visitorsPage() {
             stuSel.replaceChildren(
               h('option', { value: '', text: list.length ? 'শিক্ষার্থীর আইডি ও নাম বেছে নিন…' : 'এই ক্লাসে কোনো শিক্ষার্থী নেই' }),
               ...list.map(s => {
-                const login = s.profiles?.login_id ? `${s.profiles.login_id} · ` : '';
-                const name = s.profiles?.full_name || `রোল ${bn(s.roll || '')}`;
+                const prof = s.profile || s.profiles || null;
+                const login = prof?.login_id ? `${prof.login_id} · ` : '';
+                const name = prof?.full_name || `রোল ${bn(s.roll || '')}`;
                 return h('option', { value: s.id, text: `${login}রোল ${bn(s.roll || '')} · ${name}` });
               }),
             );
@@ -272,11 +277,11 @@ export function visitorsPage() {
           h('ul', { class: 'tc-list' },
             ...d.entries.map((r, i) => h('li', {},
               h('div', { class: 'de-row more-row', style: 'gap:12px;align-items:center' },
-                thumbBox(d.entryUrls[i], 44),
+                thumbBox(d.entryUrls[i], 52),
                 h('span', { class: 'de-row__main' },
                   h('span', { class: 'de-row__title', text: r.display_name }),
                   h('span', { class: 'de-row__sub', text: `${TYPE_BN[r.person_type] || r.person_type} · ${r.camera}` })),
-                h('span', { class: 'de-row__sub', style: 'white-space:nowrap', text: fmtTime(r.seen_at) })))))));
+                h('span', { class: 'de-row__sub', style: 'white-space:nowrap;font-size:12px', text: fmtTime(r.seen_at) })))))));
     },
   });
 }
