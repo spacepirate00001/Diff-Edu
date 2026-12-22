@@ -233,7 +233,14 @@ export function visitorsPage() {
               });
               saveBtn.disabled = false;
               if (res.kind === 'ok') { toast('সংরক্ষণ হয়েছে — পরেরবার অটো-চিনবে'); reload(); }
-              else toast('সংরক্ষণ হয়নি, আবার চেষ্টা করুন');
+              else {
+                const msg = String(res.error?.message || res.message || res.body || '');
+                if (/consent off/i.test(msg)) {
+                  toast('এই শিক্ষার্থীর ফেস গেট সম্মতি বন্ধ আছে — আগে সম্মতি চালু করুন');
+                } else {
+                  toast('সংরক্ষণ হয়নি, আবার চেষ্টা করুন');
+                }
+              }
             },
           });
 
