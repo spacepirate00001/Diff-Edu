@@ -8,10 +8,9 @@ import { toast } from '../../ui/toast.js';
 import { dataPage } from '../../ui/datapage.js';
 import { stateCard } from '../../ui/states.js';
 import { icon } from '../../ui/icons.js';
-import { sel, rpc, rows } from '../../core/api.js';
+import { sel, rpc, rows, request } from '../../core/api.js';
 import { bn, shortDate, dhakaParts } from '../../core/bn.js';
 import { CFG } from '../../core/config.js';
-import { session } from '../../core/session.js';
 
 const TYPE_BN = {
   all: 'সবাই',
@@ -41,21 +40,10 @@ const fmtTime = iso => {
 async function signedThumbUrl(path) {
   if (!path) return '';
   try {
-    await session.ensureFresh?.();
-    const token = session.token() || '';
-    if (!token) return '';
     const cleanPath = String(path).replace(/^\/+/, '').split('/').map(encodeURIComponent).join('/');
-    const r = await fetch(`${CFG.url}/storage/v1/object/sign/gate-unknowns/${cleanPath}`, {
-      method: 'POST',
-      headers: {
-        apikey: CFG.key,
-        Authorization: `Bearer ${token}`,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({ expiresIn: 600 }),
-    });
-    if (!r.ok) return '';
-    const d = await r.json();
+    const r = await request('POST', `/storage/v1/object/sign/gate-unknowns/${cleanPath}`, { expiresIn: 600 });
+    if (r.kind !== 'ok') return '';
+    const d = r.data || {};
     const signed = d.signedURL || d.signedUrl || '';
     if (!signed) return '';
     return `${CFG.url}/storage/v1${signed.startsWith('/') ? signed : '/' + signed}`;
@@ -79,16 +67,18 @@ const thumbBox = (url, size = 88) => url
 export function visitorsPage() {
   let tab = 'unknown';
   let filter = 'all';
+  let unknownCount = null;
 
   const load = async () => {
     if (tab === 'unknown') {
       const [uRes, sRes, pRes] = await Promise.all([
-        sel('gate_unknown_faces', 'select=id,camera,seen_at,thumb_path&status=eq.pending&order=seen_at.desc&limit=30'),
+        sel('gate_unknown_faces', 'select=id,camera,seen_at,thumb_path&status=eq.pending&order=seen_at.desc&limit=50'),
         sel('students', 'select=id,roll,class_level,profile:profiles!students_profile_id_fkey(full_name,login_id)&active=is.true&order=class_level,roll&limit=3000'),
         sel('profiles', 'select=id,role,full_name,login_id&role=in.(teacher,guardian)&order=full_name&limit=1000'),
       ]);
       if (uRes.kind !== 'ok') return { kind: uRes.kind === 'offline' ? 'offline' : 'error' };
       const unknowns = rows(uRes);
+      unknownCount = unknowns.length;
       const students = sRes.kind === 'ok' ? rows(sRes) : [];
       const profiles = pRes.kind === 'ok' ? rows(pRes) : [];
       const teachers = profiles.filter(p => p.role === 'teacher');
@@ -129,7 +119,7 @@ export function visitorsPage() {
     isEmpty: () => false,
     draw: (d, reload) => {
       const tabs = chipRow('পাতা', [
-        chip('অচেনা মুখ', tab === 'unknown', () => { tab = 'unknown'; reload(); }),
+        chip(unknownCount == null ? 'অচেনা মুখ' : `অচেনা মুখ (${bn(unknownCount)})`, tab === 'unknown', () => { tab = 'unknown'; reload(); }),
         chip('সবাই কখন এলো', tab === 'log', () => { tab = 'log'; reload(); }),
       ]);
 

@@ -3,7 +3,8 @@
 import { h } from '../../ui/dom.js';
 import { skyHeader, skyButtons, firstName } from '../today/today.js';
 import { stateCard, loading, offlineState, errorState, staleBanner } from '../../ui/states.js';
-import { rpc } from '../../core/api.js';
+import { sel, rpc, request, rows } from '../../core/api.js';
+import { toast } from '../../ui/toast.js';
 import { cache, MAX_AGE } from '../../core/cache.js';
 import { session } from '../../core/session.js';
 import { sky } from '../../core/sky.js';
@@ -47,15 +48,54 @@ export function studentToday(ctx) {
     const core = await self.core();
     if (!core && !await me()) return { kind: 'noself' };
     const rec = core || self.get();
-    const [t, pv] = await Promise.all([tP, loadPreviewInputs(rec.id)]);
+    const [t, pv, md] = await Promise.all([tP, loadPreviewInputs(rec.id), sel('mood_checkins', `select=mood&student_id=eq.${rec.id}&day=eq.${dhakaDay()}`)]);
     if (t.kind !== 'ok' && pv.kind !== 'ok') return { kind: t.kind === 'offline' || pv.kind === 'offline' ? 'offline' : 'error' };
+    const moodSaved = md.kind === 'ok' ? (rows(md)[0]?.mood ?? null) : null;
     const data = buildToday({ t: t.kind === 'ok' ? t.data : null, att: pv.kind === 'ok' ? pv.data.att : [], ratings: pv.kind === 'ok' ? pv.data.ratings : [] });
+    data.mood = moodSaved;
+    data.studentId = rec.id;
     cache.set(uid, 'stoday', data, ['attendance', 'class_ratings', 'homework', 'homework_done', 'exams', 'student_rewards']);
     return { kind: 'ok', data };
+  }
+  function moodCard(d) {
+    if (!d.studentId) return null;
+    const EMOJI = ['😢', '😟', '😐', '🙂', '😄'];
+    const BN = ['খুব খারাপ', 'মন খারাপ', 'মোটামুটি', 'ভালো', 'দারুণ'];
+    let picked = d.mood ?? null, sentNote = false;
+    const box = h('section', { class: 'v6-card', style: 'background:var(--de-brand-soft)' });
+    const saveMood = async (m, note) => {
+      await request('POST', '/rest/v1/mood_checkins?on_conflict=student_id,day&select=mood', {
+        coaching_id: ctx.me.coaching_id, student_id: d.studentId, day: dhakaDay(), mood: m, note: note || null,
+      }, { prefer: 'return=representation,resolution=merge-duplicates' });
+    };
+    const paintMood = () => {
+      if (picked == null) {
+        box.replaceChildren(
+          h('span', { class: 'de-row__title', text: 'আজ তোমার মন কেমন?' }),
+          h('div', { style: 'display:flex;justify-content:space-between;gap:4px;margin-top:8px' }, ...EMOJI.map((e, i) => h('button', {
+            type: 'button', class: 'de-btn de-btn--text', style: 'flex:1;min-width:0;padding:6px 2px;flex-direction:column;gap:2px',
+            onclick: () => { picked = i + 1; d.mood = picked; paintMood(); saveMood(picked, ''); },
+          }, h('span', { style: 'font-size:26px;line-height:1.1', text: e }), h('span', { style: 'font-size:10px;color:var(--de-ink-muted)', text: BN[i] })))));
+      } else {
+        const ta = picked <= 2 && !sentNote ? h('textarea', { class: 'de-field__input', rows: '2', maxlength: '200', placeholder: 'চাইলে লিখো কী হয়েছে (শুধু তোমার শিক্ষক ও পরিচালক দেখবেন)', style: 'margin-top:8px' }) : null;
+        const btn = ta ? h('button', {
+          class: 'de-btn de-btn--primary', type: 'button', text: 'পাঠাও', style: 'margin-top:8px',
+          onclick: async () => { const v = ta.value.trim(); if (!v) return; sentNote = true; paintMood(); await saveMood(picked, v); toast('শিক্ষককে জানানো হয়েছে'); },
+        }) : null;
+        box.replaceChildren(
+          h('div', { style: 'display:flex;align-items:center;gap:10px' },
+            h('span', { style: 'font-size:28px', text: EMOJI[picked - 1] || '🙂' }),
+            h('span', { class: 'de-row__title', text: picked <= 2 ? 'মন খারাপ লাগছে? শিক্ষকরা তোমার পাশে আছেন।' : 'জানানোর জন্য ধন্যবাদ!' })),
+          ta, btn);
+      }
+    };
+    paintMood();
+    return box;
   }
   function draw(d, stale) {
     const askFn = ask ? () => ask() : null;
     cards.replaceChildren(...[stale ? staleBanner(stale, cache.get(uid, 'stoday')?.at) : null, heroCard(d.today, d.streak, { onAsk: askFn }),
+      moodCard(d),
       d.next_class ? nextClassCard(d.next_class) : null, homeworkCard(d.tasks, () => ctx.go('/learn/homework')), d.exam ? examCard(d.exam, () => ctx.go('/learn/revision')) : null,
       weekCard(d.week, d.streak), d.trend.some(x => x.score != null) ? trendCard(d.trend) : null, starsCard(d.stars, progressLine(d.stars), () => ctx.go('/play')),
       d.nudges.length ? nudgeCard(d.nudges) : null, askFn ? askButton(askFn) : null].filter(Boolean));

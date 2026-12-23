@@ -44,7 +44,7 @@ export function login(ctx) {
         h('span', { class: 'v6-logo' }, h('img', { src: 'ui/assets/diff-edu-logo.svg', alt: '', width: '22', height: '29' })),
         h('span', { class: 'v6-brand__t' }, h('b', { text: 'Diff Edu' }), h('span', { text: 'প্রতিষ্ঠিত ২০০৯' }))),
       h('span', { class: 'login-city', text: 'কুষ্টিয়া' })),
-    h('p', { class: 'v6-greet login-greet', id: 'v6-greet' }),
+    h('p', { class: 'v6-greet login-greet', id: 'v6-greet' }), h('p', { class: 'v6-wx', id: 'v6-wx', hidden: true }),
     h('div', { class: 'v7-stage login-stage', id: 'v7-stage', 'aria-hidden': 'true' },
       h('svg', { class: 'v7-track', viewBox: '0 0 100 132', preserveAspectRatio: 'none', focusable: 'false' }, h('path', { id: 'v7-track', 'vector-effect': 'non-scaling-stroke' })),
       h('i', { class: 'v6-orb v6-sun', id: 'v6-sun' }), h('i', { class: 'v6-orb v6-moon', id: 'v6-moon' }),
@@ -60,7 +60,7 @@ export function login(ctx) {
       msg,
       h('div', { class: 'pin-card login-pin-card' }, pad.el),
       go,
-      h('button', { class: 'de-btn de-btn--text login-forgot', type: 'button', onclick: openForgot, text: 'পিন ভুলে গেছেন? অফিসে যোগাযোগ করুন' })));
+      h('button', { class: 'de-btn de-btn--text login-forgot', type: 'button', onclick: openForgot, text: 'পিন মনে নেই? অফিসে যোগাযোগ করুন' })));
 
   const node = h('div', { class: 'de-screen tg-screen v6 login-v1' },
     h('main', { class: 'v6-body welcome-body' },

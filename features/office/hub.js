@@ -11,9 +11,9 @@ export function officeTab(ctx) {
   const root = h('div', { class: 'more' });
   if (live.length) root.append(h('section', { class: 'more-group' }, h('h2', { class: 'inbox-group__h', text: 'অফিসের কাজ' }),
     h('div', { class: 'de-card more-card' },
-      navRow({ ic: 'user', text: 'মুখ চেনা ও সবাই কখন এলো', sub: 'অচেনা মুখ ও সবার এন্ট্রি লগ', onclick: () => ctx.go('/office/visitors') }),
-      navRow({ ic: 'clock', text: 'CCTV ও PC লাইভ স্ট্যাটাস', sub: '৬ ক্যামেরা, Wi-Fi/LAN ও ওয়াচডগ অবস্থা', onclick: () => ctx.go('/office/cctv-status') }),
-      ...live.map(f => navRow({ ic: LIVE_ROUTES[f.id][1], text: f.name, onclick: () => ctx.go(routeOf(f, 'admin')) })))));
+      ...live.map(f => navRow({ ic: LIVE_ROUTES[f.id][1], text: f.name, onclick: () => ctx.go(routeOf(f, 'admin')) })),
+      navRow({ ic: 'user', text: 'মুখ চেনা', sub: 'অচেনা মুখ ও সবার এন্ট্রি লগ', onclick: () => ctx.go('/office/visitors') }),
+      navRow({ ic: 'clock', text: 'CCTV ও PC স্ট্যাটাস', sub: '৬ ক্যামেরা, Wi-Fi/LAN ও ওয়াচডগ অবস্থা', onclick: () => ctx.go('/office/cctv-status') }))));
   if (soon.length) root.append(h('section', { class: 'more-group' }, h('h2', { class: 'inbox-group__h', text: 'আসছে' }),
     h('div', { class: 'de-card more-card' },
       ...soon.map(f => navRow({ ic: 'file', text: f.name, sub: `ধাপ ${bn(f.step)}-এ আসছে`, disabled: true })))));

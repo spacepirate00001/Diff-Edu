@@ -5,7 +5,8 @@ import { icon } from '../../ui/icons.js';
 import { bn, dhakaDate, clockText, shortDate, dhakaDay } from '../../core/bn.js';
 import { kids } from '../../core/children.js';
 import { cache, MAX_AGE } from '../../core/cache.js';
-import { rpc } from '../../core/api.js';
+import { sel, rpc, rows } from '../../core/api.js';
+import { navRow } from '../../ui/navrow.js';
 import { session } from '../../core/session.js';
 import { sky } from '../../core/sky.js';
 import { featuresFor, visible } from '../search/registry.js';
@@ -131,10 +132,34 @@ export function staffToday(ctx) {
   paint();
   const off = sky.subscribe(paint);
   const todo = h('div', { class: 'staff-todo' });
+  const reqs = h('div', { class: 'staff-todo' });
   const root = h('div', { class: 'today-root staff' }, h('div', { class: 'staff-head' }, h('span', { class: 'sr-only', text: dhakaDate() }), hi, line, h('p', { class: 'staff-date', text: dhakaDate() })),
-    h('div', { class: 'v6-cards staff-cards' }, todo, comingCard(ctx, 'today')));
-  if (ctx.me.role === 'admin') adminCounts(todo);
+    h('div', { class: 'v6-cards staff-cards' }, todo, reqs, comingCard(ctx, 'today')));
+  if (ctx.me.role === 'admin') { adminCounts(todo); adminRequests(reqs, ctx); }
   return { node: root, chrome: 'bar', destroy: off };
+}
+async function adminRequests(box, ctx) {
+  const [sc, pc, lv, pr] = await Promise.all([
+    sel('student_change_requests', 'select=id&status=eq.pending&limit=200'),
+    sel('phone_change_requests', 'select=id&status=eq.pending&limit=200'),
+    sel('leave_requests', 'select=id&status=eq.pending&limit=200'),
+    rpc('pending_profile_requests'),
+  ]);
+  if (!box.isConnected) return;
+  const countOf = r => (r.kind === 'ok' ? rows(r).length : 0);
+  const prCount = pr.kind === 'ok' ? Number(pr.data) || 0 : 0;
+  const item = (n, title, path) => {
+    const r = navRow({ ic: 'clock', text: title, onclick: () => ctx.go(path) });
+    r.querySelector('.de-row__main').after(h('span', { class: 'de-chip ' + (n ? 'de-chip--warn' : 'de-chip--plain'), text: bn(n) }));
+    return r;
+  };
+  box.replaceChildren(h('section', { class: 'v6-card' },
+    h('span', { class: 'de-row__title', text: 'অনুরোধ' }),
+    h('div', { class: 'de-card more-card', style: 'margin-top:8px;box-shadow:none;border:0' },
+      item(countOf(sc), 'শিক্ষকের পরিবর্তনের অনুরোধ', '/office/requests'),
+      item(countOf(pc), 'অভিভাবকের নম্বর সংশোধন', '/office/corrections'),
+      item(countOf(lv), 'ছুটির আবেদন', '/class/leave'),
+      item(prCount, 'প্রোফাইল পরিবর্তনের অনুরোধ', '/office/profile-requests'))));
 }
 // The counts: a copy saved today shows at once, the fresh answer replaces it only if it differs (the numbers are drawn in one card, so nothing else moves).
 async function adminCounts(box) {

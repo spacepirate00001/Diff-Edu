@@ -59,6 +59,26 @@ export function createOfficeData({ p, now, mem }) {
       cameras_json: { 'Office Gate': 4, 'Classroom 103': 6, 'Classroom 104': 11, 'Classroom 105': 9, 'Classroom 106': 125, 'Classroom 107': 8 },
       tasks_json: { 'Diff Gate': 'Running', 'Sync Worker': 'Ready' },
     }],
+    leaves: none ? [] : [
+      { id: 'lv1', teacher_id: 'u-teacher', day_from: today(), day_to: addDays(today(), 1), reason: 'পারিবারিক কাজ', status: 'pending', substitute_id: null, admin_note: '', teacher: { full_name: 'রহিম উদ্দিন' }, substitute: null },
+    ],
+    meetings: none ? [] : [
+      { id: 'ms1', teacher_id: 'u-teacher', starts_at: `${today()}T16:00:00+06:00`, minutes: 15, place: 'কোচিং অফিস', booked_by: null, student_id: null, note: null, student: null },
+      { id: 'ms2', teacher_id: 'u-t2', starts_at: `${addDays(today(), 1)}T17:00:00+06:00`, minutes: 20, place: 'কোচিং অফিস', booked_by: 'u-guardian', student_id: 'k1', note: 'গণিত নিয়ে কথা', student: { roll: '5', profile: { full_name: 'তাসনিম আক্তার' } } },
+    ],
+    changeLog: none ? [] : [
+      { id: 1, table_name: 'period_attendance', row_key: 's1', student_id: 's1', action: 'update', old_row: { present: false, shift: 'afternoon', slot: 1, day: today() }, new_row: { present: true, shift: 'afternoon', slot: 1, day: today() }, changed_by: 'u-teacher', reason: 'দেরিতে এসেছে', changed_at: new Date(now() - 1800e3).toISOString() },
+    ],
+    stuReqs: none ? [] : [
+      { id: 'sr1', student_id: 's1', new_class_level: 7, new_shifts: ['morning'], note: 'অভিভাবক সকাল ব্যাচে দিতে চান', status: 'pending', admin_note: null, created_at: new Date(now() - 7200e3).toISOString(), student: { class_level: 6, roll: 5, profile: { full_name: 'তাসনিম আক্তার' } }, requester: { full_name: 'রহিম উদ্দিন' } },
+    ],
+    profReqs: none ? [] : [
+      { id: 'pfr1', profile_id: 'p1', about_student_id: 's1', kind: 'phone', message: 'নতুন মোবাইল নম্বর ০১৭১১০০০০৯৯', status: 'pending', admin_note: null, created_at: new Date(now() - 5400e3).toISOString() },
+    ],
+    reportCards: none ? [] : [
+      { id: 'rc1', student_id: 's1', kind: 'weekly', title: 'সাপ্তাহিক রিপোর্ট কার্ড', period_from: addDays(today(), -6), period_to: today(), class_level: 6, rank: 1, class_size: 10, award: 'topper', data: { name: 'তাসনিম আক্তার', score: 88 }, status: 'draft', published_at: null, seen_at: null },
+    ],
+    reportSettings: [{ due_dow: 5, reminder_time: '17:00', due_time: '21:00', enabled: true }],
   };
   const feeOut = f => { const s = ROSTER.find(x => x.id === f.student_id); return { ...f, student: { class_level: s.class_level, roll: s.roll, profile: { full_name: s.profile.full_name, login_id: s.profile.login_id || 'x' + s.roll, phone: null } } }; };
   const mine = (acc, rows) => (acc.role === 'admin' ? rows : rows.filter(r => r.teacher_id === acc.uid));
@@ -66,7 +86,12 @@ export function createOfficeData({ p, now, mem }) {
     table(t, q, method, body, acc) {
       switch (t) {
         case 'fees': {
-          if (acc.role !== 'admin') return null;
+          if (name === 'book_meeting') { const m = o.meetings.find(x => x.id === body.p_slot_id); if (!m || m.booked_by) return ok({ message: 'slot taken' }, 400); m.booked_by = acc.uid; m.student_id = body.p_student_id; m.note = body.p_note; return ok(null); }
+      if (name === 'cancel_meeting') { const m = o.meetings.find(x => x.id === body.p_slot_id); if (m) { m.booked_by = null; m.student_id = null; m.note = null; } return ok(null); }
+      if (acc.role !== 'admin') return null;
+      if (name === 'pending_profile_requests') return ok(o.profReqs.filter(x => x.status === 'pending').length);
+      if (name === 'decide_profile_request') { const r = o.profReqs.find(x => x.id === body.p_id); if (r) { r.status = body.p_status; r.admin_note = body.p_note; } return ok(null); }
+      if (name === 'decide_student_request') { const r = o.stuReqs.find(x => x.id === body.p_id); if (r) { r.status = body.p_approve ? 'approved' : 'rejected'; r.admin_note = body.p_note; } return ok(null); }
           let l = o.fees; const m = eqv(q, 'month'), lt = bound(q, 'month', 'lt');
           if (m) l = l.filter(f => f.month === m);
           if (lt) l = l.filter(f => f.month < lt);
@@ -91,12 +116,22 @@ export function createOfficeData({ p, now, mem }) {
           if (method === 'POST') { if (!o.paid.some(x => x.teacher_id === body.teacher_id && x.month === body.month)) o.paid.push({ ...body, paid_at: new Date(now()).toISOString() }); return ok(null, 201); }
           return ok(mine(acc, o.paid).filter(x => (!eqv(q, 'month') || x.month === eqv(q, 'month')) && (!eqv(q, 'teacher_id') || x.teacher_id === eqv(q, 'teacher_id'))));
         case 'admission_inquiries': {
-          if (acc.role !== 'admin') return null;
+          if (name === 'book_meeting') { const m = o.meetings.find(x => x.id === body.p_slot_id); if (!m || m.booked_by) return ok({ message: 'slot taken' }, 400); m.booked_by = acc.uid; m.student_id = body.p_student_id; m.note = body.p_note; return ok(null); }
+      if (name === 'cancel_meeting') { const m = o.meetings.find(x => x.id === body.p_slot_id); if (m) { m.booked_by = null; m.student_id = null; m.note = null; } return ok(null); }
+      if (acc.role !== 'admin') return null;
+      if (name === 'pending_profile_requests') return ok(o.profReqs.filter(x => x.status === 'pending').length);
+      if (name === 'decide_profile_request') { const r = o.profReqs.find(x => x.id === body.p_id); if (r) { r.status = body.p_status; r.admin_note = body.p_note; } return ok(null); }
+      if (name === 'decide_student_request') { const r = o.stuReqs.find(x => x.id === body.p_id); if (r) { r.status = body.p_approve ? 'approved' : 'rejected'; r.admin_note = body.p_note; } return ok(null); }
           if (method === 'PATCH') { const x = o.inquiries.find(i => i.id === eqv(q, 'id')); if (x) Object.assign(x, body, { handled_at: new Date(now()).toISOString() }); return ok(null, 204); }
           return ok(o.inquiries.slice().sort((a, b) => b.created_at.localeCompare(a.created_at)));
         }
         case 'notices': {
-          if (acc.role !== 'admin') return null;
+          if (name === 'book_meeting') { const m = o.meetings.find(x => x.id === body.p_slot_id); if (!m || m.booked_by) return ok({ message: 'slot taken' }, 400); m.booked_by = acc.uid; m.student_id = body.p_student_id; m.note = body.p_note; return ok(null); }
+      if (name === 'cancel_meeting') { const m = o.meetings.find(x => x.id === body.p_slot_id); if (m) { m.booked_by = null; m.student_id = null; m.note = null; } return ok(null); }
+      if (acc.role !== 'admin') return null;
+      if (name === 'pending_profile_requests') return ok(o.profReqs.filter(x => x.status === 'pending').length);
+      if (name === 'decide_profile_request') { const r = o.profReqs.find(x => x.id === body.p_id); if (r) { r.status = body.p_status; r.admin_note = body.p_note; } return ok(null); }
+      if (name === 'decide_student_request') { const r = o.stuReqs.find(x => x.id === body.p_id); if (r) { r.status = body.p_approve ? 'approved' : 'rejected'; r.admin_note = body.p_note; } return ok(null); }
           if (method === 'POST') { o.notices.unshift({ id: body.id, title: body.title, body: body.body, audience: body.audience, class_level: body.class_level, created_at: new Date(now()).toISOString(), archived_at: null }); return ok(null, 201); }
           if (method === 'PATCH') { const n = o.notices.find(x => x.id === eqv(q, 'id')); if (n) Object.assign(n, body); return ok(null, 204); }
           return ok(o.notices);
@@ -104,17 +139,52 @@ export function createOfficeData({ p, now, mem }) {
         case 'gate_unknown_faces':
           return acc.role === 'admin' ? ok(o.unknowns.filter(u => !eqv(q, 'status') || u.status === eqv(q, 'status'))) : null;
         case 'gate_entry_log': {
-          if (acc.role !== 'admin') return null;
+          if (name === 'book_meeting') { const m = o.meetings.find(x => x.id === body.p_slot_id); if (!m || m.booked_by) return ok({ message: 'slot taken' }, 400); m.booked_by = acc.uid; m.student_id = body.p_student_id; m.note = body.p_note; return ok(null); }
+      if (name === 'cancel_meeting') { const m = o.meetings.find(x => x.id === body.p_slot_id); if (m) { m.booked_by = null; m.student_id = null; m.note = null; } return ok(null); }
+      if (acc.role !== 'admin') return null;
+      if (name === 'pending_profile_requests') return ok(o.profReqs.filter(x => x.status === 'pending').length);
+      if (name === 'decide_profile_request') { const r = o.profReqs.find(x => x.id === body.p_id); if (r) { r.status = body.p_status; r.admin_note = body.p_note; } return ok(null); }
+      if (name === 'decide_student_request') { const r = o.stuReqs.find(x => x.id === body.p_id); if (r) { r.status = body.p_approve ? 'approved' : 'rejected'; r.admin_note = body.p_note; } return ok(null); }
           const pt = eqv(q, 'person_type');
           return ok(o.entryLog.filter(e => !pt || e.person_type === pt));
         }
         case 'gate_health':
           return acc.role === 'admin' ? ok(o.health) : null;
+        case 'leave_requests': {
+          if (method === 'POST') { const row = { id: 'lv-' + Date.now(), ...body, status: 'pending', substitute_id: null, admin_note: '', teacher: { full_name: acc.full_name }, substitute: null }; o.leaves.unshift(row); return ok([row], 201); }
+          if (method === 'PATCH') { const x = o.leaves.find(i => i.id === eqv(q, 'id')); if (x) Object.assign(x, body); return ok(x ? [x] : []); }
+          if (method === 'DELETE') { o.leaves = o.leaves.filter(i => i.id !== eqv(q, 'id')); return ok(null, 204); }
+          return ok(o.leaves.filter(x => (!eqv(q, 'teacher_id') || x.teacher_id === eqv(q, 'teacher_id')) && (!eqv(q, 'status') || x.status === eqv(q, 'status'))));
+        }
+        case 'meeting_slots': {
+          if (method === 'POST') { const row = { id: 'ms-' + Date.now(), ...body, booked_by: null, student_id: null, note: null, student: null }; o.meetings.push(row); return ok([row], 201); }
+          if (method === 'DELETE') { o.meetings = o.meetings.filter(i => i.id !== eqv(q, 'id')); return ok(null, 204); }
+          return ok(o.meetings);
+        }
+        case 'change_log': return acc.role === 'admin' ? ok(o.changeLog) : null;
+        case 'student_change_requests': {
+          if (method === 'POST') { const row = { id: 'sr-' + Date.now(), ...body, status: 'pending', created_at: new Date(now()).toISOString(), student: { class_level: 6, roll: 5, profile: { full_name: 'তাসনিম আক্তার' } }, requester: { full_name: acc.full_name } }; o.stuReqs.unshift(row); return ok([row], 201); }
+          if (method === 'DELETE') { o.stuReqs = o.stuReqs.filter(i => i.id !== eqv(q, 'id')); return ok(null, 204); }
+          return ok(o.stuReqs.filter(x => !eqv(q, 'status') || x.status === eqv(q, 'status')));
+        }
+        case 'profile_requests': return acc.role === 'admin' ? ok(o.profReqs.filter(x => !eqv(q, 'status') || x.status === eqv(q, 'status'))) : null;
+        case 'report_cards': {
+          if (method === 'PATCH') { for (const x of o.reportCards) if ((q.get('id') || '').includes(x.id)) Object.assign(x, body); return ok(o.reportCards); }
+          return ok(o.reportCards);
+        }
+        case 'report_settings':
+          if (method === 'POST') { o.reportSettings = [body]; return ok([body], 201); }
+          return ok(o.reportSettings);
         default: return null;
       }
     },
     rpc(name, body, acc) {
+      if (name === 'book_meeting') { const m = o.meetings.find(x => x.id === body.p_slot_id); if (!m || m.booked_by) return ok({ message: 'slot taken' }, 400); m.booked_by = acc.uid; m.student_id = body.p_student_id; m.note = body.p_note; return ok(null); }
+      if (name === 'cancel_meeting') { const m = o.meetings.find(x => x.id === body.p_slot_id); if (m) { m.booked_by = null; m.student_id = null; m.note = null; } return ok(null); }
       if (acc.role !== 'admin') return null;
+      if (name === 'pending_profile_requests') return ok(o.profReqs.filter(x => x.status === 'pending').length);
+      if (name === 'decide_profile_request') { const r = o.profReqs.find(x => x.id === body.p_id); if (r) { r.status = body.p_status; r.admin_note = body.p_note; } return ok(null); }
+      if (name === 'decide_student_request') { const r = o.stuReqs.find(x => x.id === body.p_id); if (r) { r.status = body.p_approve ? 'approved' : 'rejected'; r.admin_note = body.p_note; } return ok(null); }
       if (name === 'record_payment') {
         const key = [body.p_method, body.p_trx_id, body.p_amount].join('|');
         if (o.ledger.has(key)) return ok('dup');

@@ -102,6 +102,7 @@ export const byId = Object.fromEntries(FEATURES.map(f => [f.id, f]));
 // Real screens that exist now (found by search too). route is where it goes.
 export const LIVE = [
   { id: 'inbox', name: 'ইনবক্স', syn: ['নোটিশ', 'বার্তা', 'খবর', 'notice', 'message', 'inbox'], roles: ['guardian', 'student', 'teacher', 'admin'], route: '/inbox' },
+  { id: 'g_meet', name: 'শিক্ষকের সাথে মিটিং', syn: ['মিটিং', 'সাক্ষাৎ', 'meeting'], roles: ['guardian'], route: '/contact/meetings' },
   { id: 'push', name: 'অ্যাপ নোটিফিকেশন', syn: ['নোটিফিকেশন', 'পুশ', 'push', 'খবর', 'অনুমতি'], roles: ['guardian', 'student', 'teacher', 'admin'], route: '/more/push', flag: 'web_push' },
   { id: 'display', name: 'থিম ও লেখার সাইজ', syn: ['লেখা', 'বড়', 'গাঢ়', 'রং', 'dark', 'size'], roles: ['guardian', 'student', 'teacher', 'admin'], route: '/more/display' },
   { id: 'pin', name: 'পিন বদলান', syn: ['পাসওয়ার্ড', 'পিন', 'pin', 'password'], roles: ['guardian', 'student', 'teacher', 'admin'], route: '/more/pin' },
@@ -115,12 +116,13 @@ export const LIVE_ROUTES = {
   g_videos: ['/study/materials?kind=video', 'play'], g_materials: ['/study/materials', 'book'], g_fees: ['/more/fees', 'coin'], g_director: ['/inbox?kind=notice', 'user'],
   s_notices: ['/inbox', 'bell'],
   // the teacher's (step 4)
-  t_attend: ['/class/attend', 'check'], t_today_att: ['/class', 'clock'], t_rate: ['/class/rate', 'star'], t_homework: ['/class/homework', 'book'], t_find: ['/class/students', 'search'], t_everyone: ['/class/all', 'people'], a_everyone: ['/office/all', 'people'],
+  t_attend: ['/class/attend', 'check'], t_today_att: ['/class/board', 'clock'], t_rate: ['/class/rate', 'star'], t_homework: ['/class/homework', 'book'], t_find: ['/class/students', 'search'], t_everyone: ['/class/all', 'people'], a_everyone: ['/office/all', 'people'],
+  t_signals: ['/class/signals', 'alert'], t_cctv: ['/class/review', 'user'], t_risk: ['/more/risk', 'alert'], t_batch: ['/more/batch', 'chart'], t_meet: ['/more/meetings', 'clock'], t_leave: ['/more/leave', 'clock'], t_requests: ['/more/requests', 'people'],
   t_chat: ['/contact/guardians', 'chat'], t_doubts: ['/contact/doubts', 'help'], t_notice: ['/contact/notice', 'bell'], t_auto: ['/more/automation', 'info'], t_me: ['/more/me', 'user'],
   // the teacher's exam work (step 5)
   t_marks: ['/more/marks', 'exam'], t_cards: ['/more/cards', 'file'], t_routine: ['/more/exam-routine', 'clock'], t_qupload: ['/more/upload', 'up'], t_qapprove: ['/more/approve', 'check'], t_qbank: ['/more/qbank', 'book'], t_paper: ['/more/paper', 'file'],
   // step 6: the admin's office and the teacher's honorarium
-  a_fees: ['/office/fees', 'coin'], a_honor: ['/office/honorarium', 'coin'], a_admissions: ['/office/admissions', 'people'], a_accounts: ['/office/family', 'people'], a_feedback: ['/office/feedback', 'chat'], a_profiles: ['/office/people', 'people'], a_routine: ['/office/routine', 'clock'], a_corr: ['/office/corrections', 'phone'], a_notices: ['/office/notices', 'bell'], a_exams: ['/office/exam-routine', 'exam'], t_honor: ['/more/honorarium', 'coin'],
+  a_fees: ['/office/fees', 'coin'], a_honor: ['/office/honorarium', 'coin'], a_admissions: ['/office/admissions', 'people'], a_accounts: ['/office/family', 'people'], a_feedback: ['/office/feedback', 'chat'], a_profiles: ['/office/people', 'people'], a_routine: ['/office/routine', 'clock'], a_corr: ['/office/corrections', 'phone'], a_notices: ['/office/notices', 'bell'], a_exams: ['/office/exam-routine', 'exam'], a_reports: ['/office/reports', 'file'], a_history: ['/office/history', 'clock'], a_people: ['/office/people', 'people'], t_honor: ['/more/honorarium', 'coin'],
   // the student's (step 3)
   s_homework: ['/learn/homework', 'book'], s_syllabus: ['/learn/syllabus', 'book'], s_videos: ['/learn/materials?kind=video', 'play'], s_materials: ['/learn/materials', 'file'],
   s_mistakes: ['/learn/mistakes', 'check'], s_quiz: ['/learn/quiz', 'trophy'], s_practice: ['/learn/practice', 'book'], s_exams: ['/learn/exams', 'exam'], s_results: ['/learn/results', 'chart'], s_revision: ['/learn/revision', 'clock'],
@@ -129,9 +131,7 @@ export const LIVE_ROUTES = {
   s_challenge: ['/play/tournament', 'trophy'], s_teams: ['/play/teams', 'people'], s_board: ['/play/board', 'chart'], s_games: ['/play/games', 'gamepad'], s_spell: ['/play/games', 'gamepad'],
   s_shop: ['/play/shop', 'gift'], s_decor: ['/play/decor', 'star'], s_chat: ['/play/chat', 'chat'], s_profile: ['/me/profile', 'user'], s_memes: ['/play/memes', 'chat'], t_memes: ['/more/memes', 'check'],
 };
-// The teacher's screens are for teachers only: the same feature listed for the admin keeps saying "ধাপ N-এ আসছে" until the admin step.
-const TEACHER_ONLY = new Set(['t_attend', 't_today_att', 't_rate']);
-export const routeOf = (f, role) => (role === 'admin' && TEACHER_ONLY.has(f.id) ? null : LIVE_ROUTES[f.id]?.[0] || null);
+export const routeOf = (f, _role) => LIVE_ROUTES[f.id]?.[0] || null;
 export const featuresFor = (role, home) => FEATURES.filter(f => f.roles.includes(role) && (!home || f.home === home));
 export const featureRoute = id => `/f/${id}`;
 // Consistency check used by tests: every feature lives in a real tab of every role it is listed for.

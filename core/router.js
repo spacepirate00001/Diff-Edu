@@ -8,13 +8,13 @@ export const STUDY_PAGES = ['report', 'results', 'att', 'homework', 'routine', '
 export const LEARN_PAGES = ['syllabus', 'materials', 'quiz', 'mistakes', 'practice', 'revision', 'exams', 'results', 'report', 'homework', 'merit', 'ratings', 'goals', 'certs', 'flash', 'doubts', 'focus', 'diffy'];
 export const PLAY_PAGES = ['tournament', 'teams', 'games', 'board', 'shop', 'decor', 'chat', 'duel', 'memes'];
 // The teacher's pages (step 4). /class/* under "ক্লাস", /contact/* under "যোগাযোগ", /more/automation and /more/me under "আরও". One word list, tests read it.
-export const CLASS_PAGES = ['attend', 'rate', 'homework', 'students', 'all'];
+export const CLASS_PAGES = ['attend', 'rate', 'homework', 'students', 'all', 'board', 'review', 'signals', 'leave', 'request-change'];
 export const CONTACT_PAGES = ['guardians', 'doubts', 'notice'];
-export const TEACHER_MORE = ['automation', 'me'];
+export const TEACHER_MORE = ['automation', 'me', 'risk', 'batch', 'leave', 'meetings'];
 // Step 5: the teacher's exam work under "আরও" (features/exams/route.js). marks and approve also open one item: /more/marks/:id, /more/approve/:id.
 export const EXAM_PAGES = ['marks', 'upload', 'approve', 'qbank', 'cards', 'paper', 'exam-routine'];
 // Step 6: the admin's office pages under "অফিস" (features/office/route.js); the teacher's honorarium is /more/honorarium.
-export const OFFICE_PAGES = ['fees', 'admissions', 'notices', 'honorarium', 'family', 'feedback', 'people', 'corrections', 'routine', 'all', 'visitors', 'cctv-status', 'exam-routine'];
+export const OFFICE_PAGES = ['fees', 'admissions', 'notices', 'honorarium', 'family', 'feedback', 'people', 'corrections', 'routine', 'all', 'visitors', 'cctv-status', 'exam-routine', 'history', 'requests', 'profile-requests', 'reports'];
 export const PUBLIC = ['/welcome', '/login', '/admission'];
 export const GATE = ['/pin-set', '/consent'];
 
@@ -34,14 +34,14 @@ export const ROUTES = [
   { path: '/more/display' }, { path: '/more/pin' }, { path: '/more/privacy', roles: ['guardian'] }, { path: '/more/pending' }, { path: '/more/help' }, { path: '/more/licenses' },
   ...STUDY_PAGES.map(n => ({ path: '/study/' + n, roles: ['guardian'] })),
   { path: '/more/fees', roles: ['guardian'] }, { path: '/more/profile', roles: ['guardian'] },
-  { path: '/contact/chat', roles: ['guardian'] }, { path: '/contact/friends', roles: ['guardian'] },
+  { path: '/contact/chat', roles: ['guardian'] }, { path: '/contact/friends', roles: ['guardian'] }, { path: '/contact/meetings', roles: ['guardian', 'teacher', 'admin'] },
   ...LEARN_PAGES.map(n => ({ path: '/learn/' + n, roles: ['student'] })), { path: '/learn/quiz/:id', roles: ['student'] },
   ...PLAY_PAGES.map(n => ({ path: '/play/' + n, roles: ['student'] })), { path: '/play/games/:game', roles: ['student'] }, { path: '/play/chat/:peer', roles: ['student'] }, { path: '/me/profile', roles: ['student'] },
-  ...CLASS_PAGES.map(n => ({ path: '/class/' + n, roles: ['teacher'] })),
-  ...CONTACT_PAGES.map(n => ({ path: '/contact/' + n, roles: ['teacher'] })), { path: '/contact/guardians/:sid', roles: ['teacher'] },
-  ...TEACHER_MORE.map(n => ({ path: '/more/' + n, roles: ['teacher'] })), { path: '/more/push' },
-  ...EXAM_PAGES.map(n => ({ path: '/more/' + n, roles: ['teacher'] })), { path: '/more/marks/:id', roles: ['teacher'] }, { path: '/more/approve/:id', roles: ['teacher'] }, { path: '/more/paper/:id', roles: ['teacher'] }, { path: '/more/paper/:id/edit', roles: ['teacher'] },
-  ...OFFICE_PAGES.map(n => ({ path: '/office/' + n, roles: ['admin'] })), { path: '/more/honorarium', roles: ['teacher'] }, { path: '/more/memes', roles: ['teacher', 'admin'] },
+  ...CLASS_PAGES.map(n => ({ path: '/class/' + n, roles: ['teacher', 'admin'] })),
+  ...CONTACT_PAGES.map(n => ({ path: '/contact/' + n, roles: ['teacher', 'admin'] })), { path: '/contact/guardians/:sid', roles: ['teacher', 'admin'] },
+  ...TEACHER_MORE.map(n => ({ path: '/more/' + n, roles: ['teacher', 'admin'] })), { path: '/more/push' },
+  ...EXAM_PAGES.map(n => ({ path: '/more/' + n, roles: ['teacher', 'admin'] })), { path: '/more/marks/:id', roles: ['teacher', 'admin'] }, { path: '/more/approve/:id', roles: ['teacher', 'admin'] }, { path: '/more/paper/:id', roles: ['teacher', 'admin'] }, { path: '/more/paper/:id/edit', roles: ['teacher', 'admin'] },
+  ...OFFICE_PAGES.map(n => ({ path: '/office/' + n, roles: ['admin'] })), { path: '/more/honorarium', roles: ['teacher'] }, { path: '/more/memes', roles: ['teacher', 'admin'] }, { path: '/more/requests', roles: ['teacher', 'admin'] },
   { path: '/f/:id' }, { path: '/exam/:id', roles: ['student'] },
 ];
 const matchPath = (pattern, segs) => {

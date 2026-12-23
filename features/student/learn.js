@@ -7,7 +7,8 @@ import { emptyState, loading, stateCard, staleBanner } from '../../ui/states.js'
 import { cache } from '../../core/cache.js';
 import { openSheet } from '../../ui/sheet.js';
 import { saveBar } from '../../ui/savebar.js';
-import { sel, rpc, rows } from '../../core/api.js';
+import { sel, rpc, request, rows } from '../../core/api.js';
+import { toast } from '../../ui/toast.js';
 import { outbox } from '../../core/outbox-app.js';
 import { session } from '../../core/session.js';
 import { features } from '../../core/features.js';
@@ -76,6 +77,11 @@ export const homeworkPage = () => studentPage({
     const when = x => (x.done ? 'জমা হয়েছে' : x.due_date === today ? 'আজ জমা' : x.due_date === addDays(today, 1) ? 'কাল জমা' : x.due_date < today ? 'জমার তারিখ পেরিয়ে গেছে' : `${shortDate(Date.parse(x.due_date + 'T06:00:00Z'))} জমা`);
     const draw = () => box.replaceChildren(...list.slice().sort((a, b) => a.done - b.done || a.due_date.localeCompare(b.due_date)).map(x => h('div', { class: 'de-row gx-line' },
       h('span', { class: 'de-row__main' }, h('span', { class: 'de-row__title', text: `${x.subject?.name || ''}${x.subject ? ': ' : ''}${x.title}` }), h('span', { class: 'de-row__sub', text: when(x) })),
+      h('button', { class: 'de-chip', type: 'button', text: x.confused ? 'জানানো হয়েছে ✓' : 'বুঝিনি', disabled: !!x.confused, onclick: async () => {
+        x.confused = true; draw();
+        const r = await request('POST', '/rest/v1/confusions?select=id', { coaching_id: session.me().coaching_id, student_id: rec.id, topic: String(x.title || '').slice(0, 200) }, { prefer: 'return=representation' });
+        if (r.kind !== 'ok') { x.confused = false; draw(); toast('জানানো যায়নি'); } else toast('শিক্ষককে জানানো হয়েছে');
+      } }),
       h('button', { class: 'de-chip st-tick' + (x.done ? ' is-on' : ''), type: 'button', 'aria-pressed': String(x.done), 'aria-label': `${x.title}: ${x.done ? 'করা হয়েছে, চাপলে বাদ যাবে' : 'করেছি বলে চিহ্ন দাও'}`, text: x.done ? '✓ করেছি' : 'করেছি?', onclick: async () => {
         x.done = !x.done; draw();
         const r = x.done ? await out('POST', '/rest/v1/homework_done?on_conflict=student_id,homework_id', { coaching_id: session.me().coaching_id, student_id: rec.id, homework_id: x.id }, 'resolution=merge-duplicates,return=minimal', 'বাড়ির কাজ')

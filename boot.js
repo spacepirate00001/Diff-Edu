@@ -120,9 +120,10 @@ const TITLES = { '/inbox': 'ইনবক্স', '/more/display': 'থিম ও
 async function build(d) {
   const R = d.route.path, role = me()?.role;
   if (/^\/(learn|play|me)\//.test(R)) { const p = await (await import('./features/student/route.js')).studentPageFor(router.here().segs, ctx, d.query); return p ? { mode: 'shell', ...p } : null; }
-  if (role === 'teacher' && /^\/(class\/|contact\/(guardians|doubts|notice)|more\/(automation|me))/.test(R)) { const p = await (await import('./features/teacher/route.js')).teacherPage(router.here().segs, ctx, d.query); return p ? { mode: 'shell', ...p } : null; }
+  if ((role === 'teacher' || role === 'admin') && /^\/(class\/|contact\/(guardians|doubts|notice)|more\/(automation|me|risk|batch|leave|meetings))/.test(R)) { const p = await (await import('./features/teacher/route.js')).teacherPage(router.here().segs, ctx, d.query); return p ? { mode: 'shell', ...p } : null; }
   if ((role === 'teacher' || role === 'admin') && R === '/more/memes') return { mode: 'shell', tab: 'more', back: true, title: 'মিম অনুমোদন', result: (await import('./features/memes/memes.js')).memeReviewPage() };
-  if (role === 'teacher' && /^\/more\/(marks|upload|approve|qbank|cards|paper|exam-routine)/.test(R)) { const p = await (await import('./features/exams/route.js')).examsPage(router.here().segs, ctx, d.query); return p ? { mode: 'shell', ...p } : null; }
+  if ((role === 'teacher' || role === 'admin') && R === '/more/requests') return { mode: 'shell', tab: 'more', back: true, title: 'পরিবর্তনের অনুরোধ', result: (await import('./features/office/requests.js')).studentRequestsPage(ctx) };
+  if ((role === 'teacher' || role === 'admin') && /^\/more\/(marks|upload|approve|qbank|cards|paper|exam-routine)/.test(R)) { const p = await (await import('./features/exams/route.js')).examsPage(router.here().segs, ctx, d.query); return p ? { mode: 'shell', ...p } : null; }
   if ((role === 'teacher' && R === '/more/honorarium') || (role === 'admin' && R.startsWith('/office/'))) { const p = await (await import('./features/office/route.js')).officePage(router.here().segs, ctx, d.query); return p ? { mode: 'shell', ...p } : null; }
   if (R.startsWith('/study/')) { const p = await (await import('./features/study/route.js')).studyPage(R.slice(7), ctx, d.query); return p ? { mode: 'shell', tab: 'study', title: p.title, back: true, result: p.result } : null; }
   if (d.route.tab) { const mod = await import(`./roles/${role}.js`); const id = R.slice(1); return { mode: 'shell', tab: id, title: tabById(role, id).name, result: mod[role + 'Tab'](id, ctx) }; }
@@ -140,6 +141,7 @@ async function build(d) {
     case '/more/profile': return { mode: 'shell', tab: 'more', title: 'প্রোফাইল ও সন্তান', back: true, result: (await import('./features/more/profile.js')).profilePage(ctx) };
     case '/contact/chat': return { mode: 'shell', tab: 'inbox', title: 'শিক্ষকদের সাথে কথা', back: true, result: (await import('./features/contact/chat.js')).chatPage(ctx) };
     case '/contact/friends': return { mode: 'shell', tab: 'inbox', title: 'বন্ধুদের সাথে চ্যাট', back: true, result: (await import('./features/contact/friends.js')).friendsPage(ctx) };
+    case '/contact/meetings': return { mode: 'shell', tab: 'inbox', title: 'শিক্ষকের সাথে মিটিং', back: true, result: (await import('./features/office/meetings.js')).meetingsPage(ctx) };
     case '/more/push': return { mode: 'shell', tab: 'more', title: 'ফোনে খবর', back: true, result: (await import('./features/more/push.js')).pushPage(ctx) };
     case '/more/display': return { mode: 'shell', tab: 'more', title: TITLES[R], back: true, result: (await import('./features/more/display.js')).displayPage() };
     case '/more/licenses': return { mode: 'shell', tab: 'more', title: TITLES[R], back: true, result: (await import('./features/more/licenses.js')).licensesPage() };

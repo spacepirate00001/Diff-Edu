@@ -35,6 +35,8 @@ export function createTeacherData({ p, now, mem }) {
       .map(([id, class_level, subject, body, answer, h]) => ({ id, class_level, subject, body, answer, answered_at: answer ? new Date(now() - 20 * 3600e3).toISOString() : null, hidden: false, created_at: new Date(now() - h * 3600e3).toISOString() })),
     homework: [['hw1', 6, 'অনুশীলনী ৫.২, ১ থেকে ৮ নম্বর', 'খাতায় করে আনবে।', 1, 20], ['hw2', 6, 'বাংলা রচনা: আমার প্রিয় ঋতু', null, 3, 50], ['hw3', 7, 'বিজ্ঞান: ৩য় অধ্যায় পড়ে আসবে', null, 2, 30]]
       .map(([id, class_level, title, details, due, h]) => ({ id, class_level, title, details, due_date: dhakaDay(now() + due * 86400e3), created_at: new Date(now() - h * 3600e3).toISOString(), created_by: 'u-teacher', coaching_id: 'c1' })),
+    confusions: [{ id: 'cf1', student_id: 's1', topic: 'ভগ্নাংশের ল.সা.গু. কীভাবে করে?', resolved: false, created_at: new Date(now() - 3600e3).toISOString() }],
+    moods: [{ student_id: 's2', day: today(), mood: 2, note: 'অঙ্কে একটু সমস্যা হচ্ছে' }, { student_id: 's2', day: dhakaDay(now() - 86400e3), mood: 1, note: '' }],
   };
   // Morning period 2 (class 8) was done earlier today: everyone present but ইমন... one absent; ratings for all present but one, so "ratings left" shows.
   const d0 = today();
@@ -100,12 +102,22 @@ export function createTeacherData({ p, now, mem }) {
           if (method === 'POST') { upsert(th.subs, body, r => r.device_id); return ok(null, 201); }
           if (method === 'DELETE') { th.subs = th.subs.filter(s => s.device_id !== eqv(q, 'device_id')); return ok(null, 204); }
           return ok(th.subs);
+        case 'confusions':
+          if (method === 'POST') { const row = { id: 'cf-' + Date.now(), resolved: false, created_at: new Date(now()).toISOString(), ...body }; th.confusions.unshift(row); return ok([row], 201); }
+          if (method === 'PATCH') { const x = th.confusions.find(c => c.id === eqv(q, 'id')); if (x) Object.assign(x, body); return ok(x ? [x] : []); }
+          return ok(th.confusions.filter(c => q.get('resolved') !== 'is.false' || !c.resolved));
+        case 'mood_checkins':
+          if (method === 'POST') { upsert(th.moods, body, m => `${m.student_id}|${m.day}`); return ok([body], 201); }
+          return ok(th.moods.filter(m => (!eqv(q, 'student_id') || m.student_id === eqv(q, 'student_id')) && (!eqv(q, 'day') || m.day === eqv(q, 'day'))));
         default: return null;
       }
     },
     rpc(name, body) {
       switch (name) {
         case 'attendance_today': return ok(ROSTER.filter(s => SHIFT_OF[s.batch_id] === body.p_shift).slice(0, 5).map((s, i) => ({ student_id: s.id, state: i === 1 || i === 3 ? 'absent' : 'present' })));
+        case 'attendance_board': return ok([{ shift: 'morning', slot: 2, class_level: 8, session: 'class', exam_title: '', teacher_names: 'রহিম উদ্দিন', last_teacher_id: 'u-teacher', marked_at: new Date(now() - 1800e3).toISOString(), present_count: 3, absent_count: 1 }]);
+        case 'progress_risk': return ok([{ student_id: 's2', class_days: 10, present_days: 6, recent_avg: 4.5, prev_avg: 7.0, homework_misses: 3, low_mood_days: 2 }]);
+        case 'batch_stats': return ok([{ class_level: 6, shift: 'afternoon', students: 12, attendance_rate: 88.5, avg_rating: 8.2, avg_exam: 74.0 }, { class_level: 8, shift: 'morning', students: 10, attendance_rate: 92.0, avg_rating: 8.7, avg_exam: 81.5 }]);
         case 'students_presence': return ok(ROSTER.map((s, i) => ({ student_id: s.id, last_seen: i % 3 === 0 ? new Date(Date.now() - 60000).toISOString() : i % 3 === 1 ? new Date(Date.now() - 3 * 3600000).toISOString() : null, opened_today: i % 3 !== 2 })));
         case 'ping_presence': return ok(null);
         case 'resolve_gate_review': th.review = th.review.filter(r => r.id !== body.p_attendance_id); return ok(null);
